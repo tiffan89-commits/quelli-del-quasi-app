@@ -1,0 +1,11 @@
+.git
+.github
+.env*
+.selfhost-data
+config
+dist
+docs
+node_modules
+outputs
+test
+windows

@@ -6,7 +6,7 @@ import {isIP} from 'node:net';
 import {pathToFileURL} from 'node:url';
 import {configure} from './config.mjs';
 import {installRuntimeLogging} from './observability.mjs';
-import {previewGate} from './preview-gate.mjs';
+import {authorizedPreview,cloudPreviewAccess,previewGate} from './preview-gate.mjs';
 import {startMemoryGuard} from './memory-guard.mjs';
 import packageInfo from '../package.json' with {type:'json'};
 const mime={'.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8','.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.wasm':'application/wasm'};
@@ -22,7 +22,7 @@ export function createServer({api,fanta,scores,chatUpdate,leagueUpdate,origin=pr
    const url=new URL(req.url,base);if(url.origin!==base.origin)return json(res,400,{error:'Invalid request target'});
    const preview=process.env.SELFHOST_TEST_INSTANCE==='true'||Boolean(process.env.SELFHOST_PREVIEW_KEY)||process.env.CONTEXT!=='production';
    if(preview||url.pathname.startsWith('/invito/'))res.setHeader('X-Robots-Tag','noindex, nofollow');
-   const gate=previewGate(req,url);if(gate){res.writeHead(gate.status,Object.fromEntries(gate.headers));res.end(Buffer.from(await gate.arrayBuffer()));return;}
+   const gate=await cloudPreviewAccess(req,url)||previewGate(req,url);if(gate){res.writeHead(gate.status,Object.fromEntries(gate.headers));res.end(Buffer.from(await gate.arrayBuffer()));return;}
    if(url.pathname==='/healthz')return json(res,req.method==='GET'?200:405,{ok:req.method==='GET',version:packageInfo.version+'-selfhost'});
    if(process.env.SELFHOST_MAINTENANCE==='true'){res.setHeader('Retry-After','300');return json(res,503,{error:'Sito temporaneamente trasferito su Netlify. Riprova tra pochi minuti.'});}
    const handler=url.pathname.startsWith('/api/')?api:url.pathname.startsWith('/fanta-api/')?fanta:url.pathname==='/.netlify/functions/public-football'?scores:null;
@@ -59,7 +59,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const {attachAuctionSocket}=await import('./auction-socket.mjs');
  const origin=process.env.PUBLIC_ORIGIN,aliases=new URL(origin).hostname==='quellidelquasi.com'?['https://casa.quellidelquasi.com','https://server.quellidelquasi.com']:[];
  const maintenance=process.env.SELFHOST_MAINTENANCE==='true';
- auctionHub=maintenance?{close:async()=>{}}:await attachAuctionSocket(server,{origin,allowedOrigins:[origin,...aliases]});
+ auctionHub=maintenance?{close:async()=>{}}:await attachAuctionSocket(server,{origin,allowedOrigins:[origin,...aliases],
+  ...(process.env.SELFHOST_CLOUD_PREVIEW==='true'?{authorizeRequest:authorizedPreview}:{})});
  const {attachSportsSocket}=await import('./sports-socket.mjs');sportsHub=maintenance?{close:async()=>{}}:attachSportsSocket(auctionHub.io);
  const {listenSportsSaved}=await import('./sports-notifications.mjs');const sportsListener=maintenance?{close:async()=>{}}:listenSportsSaved(sportsHub.refresh,{lineupsSaved:sportsHub.lineupsSaved});
  server.listen(Number(process.env.PORT)||3000,process.env.HOST||'127.0.0.1',()=>console.info('QUASI_HTTP_READY'));

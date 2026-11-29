@@ -36,14 +36,14 @@ export async function listenAuctionChanges(change,{connect=notificationConnectio
  await open();return async()=>{closed=true;clearTimeout(retry);const c=client;client=null;if(c){try{await c.query('UNLISTEN quasi_auction');}catch{}c.release();}};
 }
 
-export async function attachAuctionSocket(httpServer,{store=sqlFantaStore(),origin=process.env.PUBLIC_ORIGIN,allowedOrigins=[origin],subscribe,now=Date.now,log=(event,data)=>console.info(event,JSON.stringify(data))}={}){
+export async function attachAuctionSocket(httpServer,{store=sqlFantaStore(),origin=process.env.PUBLIC_ORIGIN,allowedOrigins=[origin],subscribe,authorizeRequest=()=>true,now=Date.now,log=(event,data)=>console.info(event,JSON.stringify(data))}={}){
  const allowed=new Set(allowedOrigins),rooms=new Map(),limits=new Map();let closed=false,listenerReady=!!subscribe;
  const io=new Server(httpServer,{path:'/socket.io',serveClient:true,transports:['websocket'],maxHttpBufferSize:2048,perMessageDeflate:false,pingInterval:5000,pingTimeout:5000,
   allowRequest:(req,done)=>{
    const ip=req.socket.remoteAddress||'',at=now(),hit=limits.get(ip);
    if(!hit||at-hit.at>60000)limits.set(ip,{at,count:1});else hit.count++;
    if(limits.size>2000)for(const [key,value]of limits)if(at-value.at>60000)limits.delete(key);
-   done(null,allowed.has(req.headers.origin)&&(limits.get(ip)?.count||0)<=180);
+   done(null,allowed.has(req.headers.origin)&&(limits.get(ip)?.count||0)<=180&&authorizeRequest(req));
   },cors:{origin:[...allowed],credentials:true},});
  const sid=cookie=>String(cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('sid='))?.slice(4)||'';
  const index=io.of('/auction-index');
