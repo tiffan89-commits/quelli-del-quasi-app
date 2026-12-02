@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 import {defaultSlipRound,selectableSlipRounds,selectablePublicSlipRounds} from '../public/src/slip-state.mjs';
 import {createFantaSlips} from '../public/src/fanta/schedine.mjs';
-import {communityView,createVerdictCard} from '../public/src/community.mjs';
+import {communityView,createVerdictCard,verdictView} from '../public/src/community.mjs';
+import {barSlipsView} from '../public/src/bar-slips.mjs';
 const now=Date.parse('2026-11-03T14:00Z'),odds={1:2,X:3,2:4};
 const round=(number,extra={})=>({id:'r'+number,title:'Giornata '+number,number,kickoff:'2026-11-06T19:45Z',matches:[{id:'m'+number,home:'Casa',away:'Ospiti',odds,status:'NS'}],...extra});
 const past=round(10,{settled:true,closed:true,kickoff:'2026-11-01T14:00Z',matches:[{id:'m10',home:'Casa',away:'Ospiti',odds,status:'FT',score:[2,0]}]}),open=round(11);
@@ -39,9 +40,13 @@ test('entering Bar slip starts on open round; pressing its active menu is a true
 });
 test('Bar subsection switch pins displayed round across mine, bar and verdict',()=>{
  const {document}=parseHTML('<button data-slip-scope="mine"></button><button data-slip-scope="bar"></button><button data-slip-scope="community"></button>');
- const ctx={document,r:past,selectedRoundId:null,slipScope:'mine',persistDraft:()=>{},hydrateDraft:()=>{},render:()=>{}};vm.createContext(ctx);
+ const ctx={document,$:selector=>document.querySelector(selector),r:past,selectedRoundId:null,slipScope:'mine',verdictPane:'recap',availableRounds:()=>[past,open],persistDraft:()=>{},hydrateDraft:()=>{},render:()=>{}};vm.createContext(ctx);
  const start=source.indexOf('  document.querySelectorAll("[data-slip-scope]")'),end=source.indexOf('  if ($("#open-studio"))',start);vm.runInContext(source.slice(start,end),ctx);
  for(const sub of ['bar','community','mine']){document.querySelector(`[data-slip-scope="${sub}"]`).onclick();assert.equal(ctx.selectedRoundId,'r10');assert.equal(ctx.slipScope,sub);}
+ ctx.r=open;ctx.verdictPane='recap';
+ document.querySelector('[data-slip-scope="community"]').onclick();
+ assert.equal(ctx.selectedRoundId,'r10');
+ assert.equal(ctx.verdictPane,'ranking');
 });
 test('Fanta subsections preserve old selection, re-entry resets to open and unknown future routes are ignored',()=>{
  const previous={location:globalThis.location,history:globalThis.history};globalThis.location={hash:'',pathname:'/',search:''};globalThis.history={pushState:(_,__,hash)=>{globalThis.location.hash=hash.slice(hash.indexOf('#'));}};
@@ -61,6 +66,28 @@ test('verdict and postcard read the chosen historical round instead of the lates
  const html=communityView(league,'seriea',String,String,null,past),view=parseHTML(html).document;
  assert.match(html,/Giornata 10/);assert.equal(view.querySelector('.verdict-award-value').textContent,'1 punto');
  const card=createVerdictCard(league,'seriea',null,null,'r10');assert.match(card,/Vecchio campione/);assert.match(card,/2 – 0/);assert.doesNotMatch(card,/Nuovo campione/);
+});
+
+test('daily Bar ranking uses only the chosen round results, with shared positions and the Bar round selector',()=>{
+ const members=[{uid:'a',name:'Anna',points:1},{uid:'b',name:'Bruno',points:300},{uid:'c',name:'Carla'},{uid:'d',name:'Dario'},{uid:'e',name:'Elisa'}];
+ const players=[{uid:'b',points:4.5},{uid:'d',points:-1},{uid:'a',points:4.5},{uid:'c',points:0}];
+ const archived={id:past.id,players};
+ const league={members,community:{seriea:{history:[archived,{id:open.id,players:[{uid:'e',points:99}]}]}}};
+ const fmt=Intl.NumberFormat('it-IT').format;
+ const options={league,source:'seriea',round:past,rounds:[past,open],pane:'ranking',userId:'b',esc:String,fmt};
+ const view=o=>parseHTML(verdictView({...options,...o})).document;
+ const rank=view();
+ assert.deepEqual([...rank.querySelectorAll('.rankrow-line')].map(row=>[...row.children].map(cell=>cell.textContent)),[
+  ['1','Anna','4,5 pt'],['1','Bruno TU','4,5 pt'],['3','Carla','0 pt'],['4','Dario','-1 pt']
+ ]);
+ assert.equal(rank.querySelector('.rankrow.is-me').dataset.rankingUser,'b');
+ const other=parseHTML(barSlipsView({l:league,r:past,uid:'b',fmt,rounds:options.rounds,sourceOf:()=> 'seriea'})).document;
+ assert.equal(rank.querySelector('.bar-head').outerHTML,other.querySelector('.bar-head').outerHTML);
+ assert.equal(rank.querySelector('.verdict-awards'),null);
+ assert.ok(view({pane:'recap'}).querySelector('.verdict-awards'));
+ assert.equal(view({round:open}).querySelector('.rankrow'),null);
+ const fallback=view({league:{members},round:{...past,publicSlips:[{uid:'a',points:7,pointsSettled:false},{uid:'b',points:0,pointsSettled:true}]}});
+ assert.deepEqual([...fallback.querySelectorAll('.rankrow')].map(row=>row.dataset.rankingUser),['b']);
 });
 
 test('Bar verdict honours the best positive net return independently of the points winner',()=>{

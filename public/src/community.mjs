@@ -1,5 +1,6 @@
 import {quasiHomeBackdrop,quasiMascot} from './quasi-scene.mjs';
-import {barBetTiles} from './bar-slips.mjs';
+import {barBetTiles,barRoundHeader} from './bar-slips.mjs';
+import {rankingRow} from './bar-fanta-rankings.mjs';
 import {esc} from './fanta/formato.mjs';
 import {predictionStatus} from '../prediction.mjs';
 import {isClosed} from './slip-state.mjs';
@@ -14,6 +15,39 @@ function settledPlayers(data,round){
   const correct=matches.filter(m=>predictionStatus(m,s.picks?.[m.id],true)?.winning).length;
   return {...s,correct,total:matches.length,wrong:matches.length-correct};
  });
+}
+
+export function verdictRanking({league,source,competitionKey,round,userId,esc,fmt}){
+ const heading='<h2>Classifica punti di giornata</h2>';
+ if(!round?.settled)return `<section class="card ranking-rows verdict-ranking">${heading}<p class="muted">La classifica arriva dopo i risultati della giornata.</p></section>`;
+ const data=source==='fantacalcio'?league.community?.competitions?.[competitionKey]:league.community?.seriea;
+ const published=data?.history?.find(h=>h.id===round.id)?.players;
+ const scores=(published?.length?published:round.publicSlips?.filter(s=>s.pointsSettled||s.settled))||[];
+ const members=new Map(league.members.map(m=>[m.uid,m]));
+ const players=scores
+  .filter(s=>Number.isFinite(s.points))
+  .map(s=>{
+   const member=members.get(s.uid);
+   return {uid:s.uid,points:s.points,name:member?.name||'Giocatore',username:member?.username};
+  })
+  .sort((a,b)=>b.points-a.points||(a.username||a.name).localeCompare(b.username||b.name,'it'));
+ let rank=0;
+ const rows=players.map((p,i)=>{
+  if(i===0||p.points!==players[i-1].points)rank=i+1;
+  return rankingRow({uid:p.uid,name:p.name,rank,value:p.points,unit:'pt',isMe:p.uid===userId},esc,fmt);
+ }).join('');
+ return `<section class="card ranking-rows verdict-ranking">${heading}${rows||'<p class="muted">Nessuna schedina salvata per questa giornata.</p>'}</section>`;
+}
+
+export function verdictView({league,source,competitionKey,round,rounds,pane,userId,esc,fmt}){
+ return `<section class="bar-table verdict-table" aria-label="Verdetto di giornata">
+  ${round?barRoundHeader(rounds,round.id):''}
+  <div class="ranking-metric verdict-tabs" data-os-header role="group" aria-label="Vista del verdetto">
+   <button type="button" class="secondary" data-verdict-pane="ranking" aria-pressed="${pane==='ranking'}">Classifica</button>
+   <button type="button" class="secondary" data-verdict-pane="recap" aria-pressed="${pane==='recap'}">Riepilogo</button>
+  </div>
+  <div class="verdict-content" data-os-content data-os-flow>${pane==='ranking'?verdictRanking({league,source,competitionKey,round,userId,esc,fmt}):communityView(league,source,esc,fmt,competitionKey,round)}</div>
+ </section>`;
 }
 
 export function recapForRound(data,round){

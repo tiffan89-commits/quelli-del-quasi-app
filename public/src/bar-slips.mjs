@@ -43,13 +43,16 @@ function tile({l,r,slip,me,fmt,analyzable,crown,compact}){
  const profile=analyzable?`<div class="bar-card-front pitch-flip-face pitch-flip-front" aria-hidden="false">${front}</div><div class="bar-card-back pitch-flip-face pitch-flip-back" inert aria-hidden="true" data-bar-profile><p role="status">Caricamento…</p></div><button type="button" class="bar-profile pitch-flip-button" data-pitch-flip="Profilo" data-pitch-back-label="Schedina" aria-pressed="false" data-analyze="${esc(slip.uid)}" data-round="${esc(r.id)}">${PITCH_FLIP_ICON}<span>Profilo</span></button>`:front;
  return `<article class="bar-tile${me?' is-me':''}${analyzable?' pitch-flip-card':''}" data-bar-uid="${esc(slip.uid)}">${profile}</article>`;
 }
+export function barRoundHeader(rounds,selectedId){
+ return `<header class="bar-head" data-os-header><label class="bar-round"><span class="sr-only">Giornata</span><select id="round-switch">${rounds.map(r=>`<option value="${esc(r.id)}" ${r.id===selectedId?'selected':''}>${esc(r.title)}</option>`).join('')}</select></label></header>`;
+}
 export function barSlipsView({l,r,uid,fmt,rounds,sourceOf,compact=false}){
  const slips=[...(r.publicSlips||[])].sort((a,b)=>(b.uid===uid)-(a.uid===uid)||(b.points||0)-(a.points||0));
  const analyzable=!(compact||r.pointsOnly||sourceOf(r)==='fantacalcio'),best=Math.max(0,...slips.map(s=>correctCount(r,s))),finished=r.matches.every(m=>m.void||m.status==='FT'),crowned=slips.filter(s=>finished&&best>0&&correctCount(r,s)===best&&slips.length>2);
  const render=slip=>tile({l,r,slip,me:slip.uid===uid,fmt,analyzable,crown:crowned.includes(slip),compact});
  const pages=compact?slips.map(render):[];
  if(!compact)for(let i=0;i<slips.length;i+=2)pages.push(`<div class="bar-slip-page">${slips.slice(i,i+2).map(render).join('')}</div>`);
- return `<section class="bar-table${compact?' fanta-other-slips':''}" aria-label="${compact?'Le altre schedine':'Le schedine del Bar'}"><header class="bar-head" data-os-header><label class="bar-round"><span class="sr-only">Giornata</span><select id="round-switch">${rounds.map(x=>`<option value="${esc(x.id)}" ${x.id===r.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label></header><div data-os-content ${!compact&&r.closed&&pages.length?'data-os-strip':''}>${!r.closed?'<div class="notice">Le altre schedine si aprono al calcio d’inizio della prima partita.</div>':pages.length?pages.join(''):'<div class="notice">Nessuna schedina salvata per questa giornata.</div>'}</div>${slipNotice()}</section>`;
+ return `<section class="bar-table${compact?' fanta-other-slips':''}" aria-label="${compact?'Le altre schedine':'Le schedine del Bar'}">${barRoundHeader(rounds,r.id)}<div data-os-content ${!compact&&r.closed&&pages.length?'data-os-strip':''}>${!r.closed?'<div class="notice">Le altre schedine si aprono al calcio d’inizio della prima partita.</div>':pages.length?pages.join(''):'<div class="notice">Nessuna schedina salvata per questa giornata.</div>'}</div>${slipNotice()}</section>`;
 }
 // Fills the tiles as soon as the round verdicts arrive.
 export function barVerdictPatch(root,players){
