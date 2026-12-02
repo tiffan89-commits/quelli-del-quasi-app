@@ -208,14 +208,15 @@ export function startOneScreen(doc = globalThis.document) {
    if (!typing() || !height) {
     const inset = bottomInset();
     const top = main.getBoundingClientRect().top;
-    const space = main.matches('.fanta-team-formation,.fanta-calendar-scroll,.fanta-team-roster') ? 0 : win.innerWidth >= 760 ? 18 : DOTS_SPACE;
+    const verdict=main.matches('.verdict-content');
+    const space = verdict||main.matches('.fanta-team-formation,.fanta-calendar-scroll,.fanta-team-roster') ? 0 : win.innerWidth >= 760 ? 18 : DOTS_SPACE;
     const footer = host !== main ? [...host.querySelectorAll(':scope>#live-channel-status,[data-os-footer]')].reduce((sum,el)=>{
      if(!shown(el))return sum;
      const style=win.getComputedStyle(el);
      return sum+el.getBoundingClientRect().height+(parseFloat(style.marginTop)||0)+(parseFloat(style.marginBottom)||0);
     },0) : 0;
     root.style.setProperty('--os-dots-h', space + 'px');
-    pinned = segAnchors.length||drill.length ? null : PINS.map(sel => main.querySelector(sel)).find(Boolean) || null;
+    pinned = verdict||segAnchors.length||drill.length ? null : PINS.map(sel => main.querySelector(sel)).find(Boolean) || null;
     height = Math.max(80, Math.floor(win.innerHeight - Math.max(0, top) - inset - space - footer - (pinned ? 48 : 0)));
     root.style.setProperty('--os-h', height + 'px');
     root.style.setProperty('--os-dots-bottom', Math.round(inset) + 'px');

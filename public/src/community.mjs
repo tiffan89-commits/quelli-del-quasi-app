@@ -5,6 +5,9 @@ import {esc} from './fanta/formato.mjs';
 import {predictionStatus} from '../prediction.mjs';
 import {isClosed} from './slip-state.mjs';
 import {stableHash} from './reward-catalog.mjs';
+import {renderPitchFlip,setPitchFlip} from './lineup-pitch.mjs';
+import {bindSwipeBack} from './match-page.mjs';
+import {pageMetrics} from './one-screen.mjs';
 function settledPlayers(data,round){
  const published=data?.history?.find(h=>h.id===round.id);
  if(published)return published.players||[];
@@ -19,7 +22,7 @@ function settledPlayers(data,round){
 
 export function verdictRanking({league,source,competitionKey,round,userId,esc,fmt}){
  const heading='<h2>Classifica punti di giornata</h2>';
- if(!round?.settled)return `<section class="card ranking-rows verdict-ranking">${heading}<p class="muted">La classifica arriva dopo i risultati della giornata.</p></section>`;
+ if(!round?.settled)return `<section class="verdict-ranking">${heading}<div class="verdict-sheet ranking-rows"><p class="muted">La classifica arriva dopo i risultati della giornata.</p></div></section>`;
  const data=source==='fantacalcio'?league.community?.competitions?.[competitionKey]:league.community?.seriea;
  const published=data?.history?.find(h=>h.id===round.id)?.players;
  const scores=(published?.length?published:round.publicSlips?.filter(s=>s.pointsSettled||s.settled))||[];
@@ -36,18 +39,70 @@ export function verdictRanking({league,source,competitionKey,round,userId,esc,fm
   if(i===0||p.points!==players[i-1].points)rank=i+1;
   return rankingRow({uid:p.uid,name:p.name,rank,value:p.points,unit:'pt',isMe:p.uid===userId},esc,fmt);
  }).join('');
- return `<section class="card ranking-rows verdict-ranking">${heading}${rows||'<p class="muted">Nessuna schedina salvata per questa giornata.</p>'}</section>`;
+ return `<section class="verdict-ranking">${heading}<div class="verdict-sheet ranking-rows">${rows||'<p class="muted">Nessuna schedina salvata per questa giornata.</p>'}</div></section>`;
 }
 
-export function verdictView({league,source,competitionKey,round,rounds,pane,userId,esc,fmt}){
+export function verdictView({league,source,competitionKey,round,rounds,flipped,userId,esc,fmt}){
+ const front=verdictRanking({league,source,competitionKey,round,userId,esc,fmt});
+ const back=communityView(league,source,esc,fmt,competitionKey,round);
  return `<section class="bar-table verdict-table" aria-label="Verdetto di giornata">
   ${round?barRoundHeader(rounds,round.id):''}
-  <div class="ranking-metric verdict-tabs" data-os-header role="group" aria-label="Vista del verdetto">
-   <button type="button" class="secondary" data-verdict-pane="ranking" aria-pressed="${pane==='ranking'}">Classifica</button>
-   <button type="button" class="secondary" data-verdict-pane="recap" aria-pressed="${pane==='recap'}">Riepilogo</button>
+  <div class="verdict-content" data-os-content data-os-flow>
+   ${renderPitchFlip(front,back,'Riepilogo',flipped,'Classifica')}
+   <nav class="verdict-pages" aria-label="Pagine della figurina" hidden>
+    <button type="button" data-verdict-page="-1" aria-label="Pagina precedente">‹</button>
+    <span role="status"></span>
+    <button type="button" data-verdict-page="1" aria-label="Pagina successiva">›</button>
+   </nav>
   </div>
-  <div class="verdict-content" data-os-content data-os-flow>${pane==='ranking'?verdictRanking({league,source,competitionKey,round,userId,esc,fmt}):communityView(league,source,esc,fmt,competitionKey,round)}</div>
  </section>`;
+}
+
+export function bindVerdictCard(content,onFlip){
+ const card=content.querySelector('.pitch-flip-card'),button=card.querySelector('.pitch-flip-button');
+ const pages=content.querySelector('.verdict-pages');
+ const [previous,label,next]=pages.children;
+ const flipped=()=>button.getAttribute('aria-pressed')==='true';
+ const active=()=>card.querySelector('.pitch-flip-face:not([inert]) .verdict-sheet');
+ const position=sheet=>pageMetrics(sheet.scrollWidth,sheet.clientWidth,sheet.scrollLeft);
+ const sync=()=>{
+  if(!content.isConnected)return disconnect();
+  const {pages:total,page}=position(active());
+  pages.hidden=total<2;
+  previous.disabled=page===0;
+  next.disabled=page+1>=total;
+  const value=`${page+1} / ${total}`;
+  if(label.textContent!==value)label.textContent=value;
+ };
+ const flip=()=>{
+  const back=!flipped();
+  setPitchFlip(button,back);
+  onFlip(back);
+  sync();
+ };
+ const step=(direction,gesture=false)=>{
+  const sheet=active(),{pages:total,page}=position(sheet);
+  const target=page+direction;
+  if(target>=0&&target<total){
+   sheet.scrollLeft=target*sheet.clientWidth;
+   sync();
+  }else if(gesture&&(flipped()?direction>0:direction<0))flip();
+ };
+ button.onclick=flip;
+ previous.onclick=()=>step(-1);
+ next.onclick=()=>step(1);
+ for(const sheet of card.querySelectorAll('.verdict-sheet'))sheet.addEventListener('scroll',sync,{passive:true});
+ const gestureAllowed=e=>!e.target.closest('button,a,summary');
+ bindSwipeBack(content,()=>step(-1,true),'right',gestureAllowed);
+ bindSwipeBack(content,()=>step(1,true),'left',gestureAllowed);
+ const resize=new ResizeObserver(sync);
+ const changes=new MutationObserver(sync);
+ const disconnect=()=>{resize.disconnect();changes.disconnect();};
+ for(const sheet of card.querySelectorAll('.verdict-sheet'))resize.observe(sheet);
+ changes.observe(card,{subtree:true,childList:true,characterData:true});
+ content.ownerDocument.fonts?.ready.then(()=>{if(content.isConnected)sync();});
+ sync();
+ return disconnect;
 }
 
 export function recapForRound(data,round){
@@ -91,23 +146,32 @@ function verdictAward(category,winners,amount,unit,nickname,esc){
 export function communityView(league,source,esc,fmt,competitionKey,round) {
   const data=source==='fantacalcio'?league.community?.competitions?.[competitionKey]:league.community?.seriea, recap=recapForRound(data,round),waiting=round&&isClosed(round)&&!recap;
   const name=id=>league.members.find(m=>m.uid===id)?.name || 'Giocatore';
-  const badge=league.branding?.emblem || 'Q';
   const bar=source==='seriea';
   const credits=bar&&recap?creditLeaders(data,round??league.rounds?.find(r=>r.id===recap.round)):null;
-  const awards=recap&&bar?`<p class="verdict-participants">${recap.participants===1?'1 schedina':recap.participants+' schedine a confronto'}</p>
-   <div class="verdict-awards">
+  const awards=recap&&bar?`<div class="verdict-awards">
     ${verdictAward('points',recap.winners,fmt(recap.points),recap.points===1?'punto':'punti',name,esc)}
     ${credits?verdictAward('credits',credits.winners,'+'+fmt(credits.credits),'cr netti',name,esc):''}
    </div>`:'';
-  const almost=recap?.almost?.length?`<section class="verdict-almost"><h3>Mancava solo quella</h3>${recap.almost.map(a=>`<div class="almost-row"><div class="almost-row-heading"><strong>${esc(name(a.uid))}</strong><span>${a.correct}/${a.total} esiti corretti</span></div><p class="muted">${esc(a.match)} · scelta ${esc(a.pick)}</p>${a.potential!==null?`<small>Ritorno virtuale sfiorato: ${fmt(a.potential)} crediti</small>`:''}</div>`).join('')}</section>`:'';
+  const almost=(recap?.almost||[]).map((a,i)=>`<section class="verdict-almost" aria-label="Mancava solo quella">${i===0?'<h3>Mancava solo quella</h3>':''}<div class="almost-row"><div class="almost-row-heading"><strong>${esc(name(a.uid))}</strong><span>${a.correct}/${a.total} esiti corretti</span></div><p class="muted">${esc(a.match)} · scelta ${esc(a.pick)}</p>${a.potential!==null?`<small>Ritorno virtuale sfiorato: ${fmt(a.potential)} crediti</small>`:''}</div></section>`).join('');
   const upset=recap?.surprise;
   const surprise=upset?`<section class="verdict-surprise"><h3>La sorpresa della giornata</h3><div class="almost-row">
    <div class="almost-row-heading"><strong>${esc(upset.match)}</strong><span>${upset.score.join('–')}</span></div>
    <p class="muted">${upset.correct} su ${upset.total} hanno previsto l’esito.${upset.heroes.length===1?` Solo ${esc(name(upset.heroes[0]))} l’aveva vista arrivare.`:''}</p>
   </div></section>`:'';
-  return `<section class="bar-intro"><div class="league-emblem" aria-hidden="true">${esc(badge)}</div><div><div class="eyebrow">LA MEMORIA DEL BAR</div><h1>Le prove restano.</h1><p class="muted">${esc(league.branding?.motto || 'Il “la sapevo” vale soltanto se lo hai scritto prima.')}</p></div></section>
-  <div class="community-grid"><article class="card verdict">${recap ? `<h2>${esc(recap.title)}</h2>${bar?awards:`<p class="verdict-winner">${recap.winners.map(id=>esc(name(id))).join(' · ')}</p><p>${fmt(recap.points)} punti · ${recap.participants} schedine a confronto</p>`}${almost}${surprise}${bar?'':'<button type="button" class="secondary" data-verdict-card="points">Apri la cartolina ↗</button>'}` : waiting?`<h2>${esc(round.title)} · in corso</h2><p class="muted">Il verdetto arriva dopo i risultati.</p>`:'<h2>Il primo verdetto arriverà.</h2><p class="muted">Serve una giornata conclusa con schedine salvate.</p>'}</article></div>
-  <details class="card verdict-honours"><summary>Albo del Bar</summary><div class="honours-grid">${(data?.honours||[]).map(p=>`<div class="honour"><strong>${esc(name(p.uid))}</strong><span>${p.total ? Math.round(p.correct/p.total*100) : 0}% esiti corretti · ${p.days} giornate</span><div class="risk-history">${p.perfect?`<span>✦ ${p.perfect} schedine perfette</span>`:''}${p.almost?`<span>↗ ${p.almost} volte “quasi”</span>`:''}</div></div>`).join('')||'<p class="muted">I riconoscimenti si basano sui risultati delle giornate concluse.</p>'}</div></details>`;
+  const heading=recap?esc(recap.title):waiting?esc(round.title)+' · in corso':'Il primo verdetto arriverà.';
+  const body=recap?`${bar?awards:`<p class="verdict-winner">${recap.winners.map(id=>esc(name(id))).join(' · ')}</p>`}${almost}${surprise}${bar?'':'<button type="button" class="secondary" data-verdict-card="points">Apri la cartolina ↗</button>'}`:
+   `<p class="muted">${waiting?'Il verdetto arriva dopo i risultati.':'Serve una giornata conclusa con schedine salvate.'}</p>`;
+  return `<section class="verdict-recap">
+   <div class="verdict-recap-heading"><h2>${heading}</h2>${recap?`<p class="verdict-participants">${bar?'':fmt(recap.points)+' punti · '}${recap.participants===1?'1 schedina':recap.participants+' schedine a confronto'}</p>`:''}</div>
+   <div class="verdict-sheet">
+    ${body}
+    <button type="button" class="secondary verdict-honours" data-open-verdict-honours>Albo del Bar <span aria-hidden="true">›</span></button>
+   </div>
+   <dialog class="room-preview-dialog verdict-honours-dialog" aria-labelledby="verdict-honours-title" data-verdict-honours>
+    <div class="verdict-honours-heading"><h2 id="verdict-honours-title">Albo del Bar</h2><form method="dialog"><button class="secondary" aria-label="Chiudi l’albo">×</button></form></div>
+    <div class="honours-grid">${(data?.honours||[]).map(p=>`<div class="honour"><strong>${esc(name(p.uid))}</strong><span>${p.total ? Math.round(p.correct/p.total*100) : 0}% esiti corretti · ${p.days} giornate</span><div class="risk-history">${p.perfect?`<span>✦ ${p.perfect} schedine perfette</span>`:''}${p.almost?`<span>↗ ${p.almost} volte “quasi”</span>`:''}</div></div>`).join('')||'<p class="muted">I riconoscimenti si basano sui risultati delle giornate concluse.</p>'}</div>
+   </dialog>
+  </section>`;
 }
 export function createVerdictCard(league,source,competitionKey,selected,roundId,{embedded=false,category='points'}={}){
  const data=source==='fantacalcio'?league.community?.competitions?.[competitionKey]:league.community?.seriea;
