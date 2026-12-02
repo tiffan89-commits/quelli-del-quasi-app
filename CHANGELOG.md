@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.50.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.50.0...v0.50.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* trasforma il verdetto del Bar in una figurina ([6a95c44](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/6a95c448663867c6e3d441b1c7444e1691bb03bf))
+
 ## [0.50.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.49.1...v0.50.0) (2026-12-02)
 
 
