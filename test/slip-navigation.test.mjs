@@ -40,13 +40,13 @@ test('entering Bar slip starts on open round; pressing its active menu is a true
 });
 test('Bar subsection switch pins displayed round across mine, bar and verdict',()=>{
  const {document}=parseHTML('<button data-slip-scope="mine"></button><button data-slip-scope="bar"></button><button data-slip-scope="community"></button>');
- const ctx={document,$:selector=>document.querySelector(selector),r:past,selectedRoundId:null,slipScope:'mine',verdictPane:'recap',availableRounds:()=>[past,open],persistDraft:()=>{},hydrateDraft:()=>{},render:()=>{}};vm.createContext(ctx);
+ const ctx={document,$:selector=>document.querySelector(selector),r:past,selectedRoundId:null,slipScope:'mine',verdictFlipped:true,releaseVerdictCard:null,availableRounds:()=>[past,open],persistDraft:()=>{},hydrateDraft:()=>{},render:()=>{}};vm.createContext(ctx);
  const start=source.indexOf('  document.querySelectorAll("[data-slip-scope]")'),end=source.indexOf('  if ($("#open-studio"))',start);vm.runInContext(source.slice(start,end),ctx);
  for(const sub of ['bar','community','mine']){document.querySelector(`[data-slip-scope="${sub}"]`).onclick();assert.equal(ctx.selectedRoundId,'r10');assert.equal(ctx.slipScope,sub);}
- ctx.r=open;ctx.verdictPane='recap';
+ ctx.r=open;ctx.verdictFlipped=true;
  document.querySelector('[data-slip-scope="community"]').onclick();
  assert.equal(ctx.selectedRoundId,'r10');
- assert.equal(ctx.verdictPane,'ranking');
+ assert.equal(ctx.verdictFlipped,false);
 });
 test('Fanta subsections preserve old selection, re-entry resets to open and unknown future routes are ignored',()=>{
  const previous={location:globalThis.location,history:globalThis.history};globalThis.location={hash:'',pathname:'/',search:''};globalThis.history={pushState:(_,__,hash)=>{globalThis.location.hash=hash.slice(hash.indexOf('#'));}};
@@ -74,7 +74,7 @@ test('daily Bar ranking uses only the chosen round results, with shared position
  const archived={id:past.id,players};
  const league={members,community:{seriea:{history:[archived,{id:open.id,players:[{uid:'e',points:99}]}]}}};
  const fmt=Intl.NumberFormat('it-IT').format;
- const options={league,source:'seriea',round:past,rounds:[past,open],pane:'ranking',userId:'b',esc:String,fmt};
+ const options={league,source:'seriea',round:past,rounds:[past,open],flipped:false,userId:'b',esc:String,fmt};
  const view=o=>parseHTML(verdictView({...options,...o})).document;
  const rank=view();
  assert.deepEqual([...rank.querySelectorAll('.rankrow-line')].map(row=>[...row.children].map(cell=>cell.textContent)),[
@@ -83,8 +83,14 @@ test('daily Bar ranking uses only the chosen round results, with shared position
  assert.equal(rank.querySelector('.rankrow.is-me').dataset.rankingUser,'b');
  const other=parseHTML(barSlipsView({l:league,r:past,uid:'b',fmt,rounds:options.rounds,sourceOf:()=> 'seriea'})).document;
  assert.equal(rank.querySelector('.bar-head').outerHTML,other.querySelector('.bar-head').outerHTML);
- assert.equal(rank.querySelector('.verdict-awards'),null);
- assert.ok(view({pane:'recap'}).querySelector('.verdict-awards'));
+ assert.equal(rank.querySelector('.pitch-flip-front').hasAttribute('inert'),false);
+ assert.ok(rank.querySelector('.pitch-flip-back[inert] .verdict-awards'));
+ assert.equal(rank.querySelectorAll('.pitch-flip-button').length,1);
+ assert.equal(rank.querySelector('.pitch-flip-button span').textContent,'Riepilogo');
+ const recap=view({flipped:true});
+ assert.ok(recap.querySelector('.pitch-flip-front[inert] .verdict-ranking'));
+ assert.ok(recap.querySelector('.pitch-flip-back:not([inert]) [data-open-verdict-honours]'));
+ assert.equal(recap.querySelector('.pitch-flip-button span').textContent,'Classifica');
  assert.equal(view({round:open}).querySelector('.rankrow'),null);
  const fallback=view({league:{members},round:{...past,publicSlips:[{uid:'a',points:7,pointsSettled:false},{uid:'b',points:0,pointsSettled:true}]}});
  assert.deepEqual([...fallback.querySelectorAll('.rankrow')].map(row=>row.dataset.rankingUser),['b']);

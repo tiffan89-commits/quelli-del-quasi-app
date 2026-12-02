@@ -94,7 +94,7 @@ import {
   saveDraft,
   cleanPicks,
 } from "./slip-state.mjs";
-import { verdictView, verdictRanking, createVerdictCard } from "./community.mjs";
+import { bindVerdictCard, verdictView, verdictRanking, createVerdictCard } from "./community.mjs";
 import { chatView, bindChat, stopChat, refreshChat } from "./chat.mjs";
 import {
   requestChatConsent,
@@ -132,8 +132,9 @@ let state = { user: null, leagues: [] },
   selectedRoundId = null;
 let rankingScope = "league",
   slipScope = "mine",
-  verdictPane = "ranking",
+  verdictFlipped = false,
   activeMatchId = null;
+let releaseVerdictCard;
 let authMode = initialPublicMode&&initialPublicMode!=='demo'?initialPublicMode:v2Invite ? "register" : "login",
   authMessage = "",
   accountToken = "",
@@ -717,7 +718,7 @@ function slipsPage(l, r, m) {
   const body =
     slipScope === "community"
       ? verdictView({league:l,source:sourceScope,competitionKey:competitionScope,round:r,rounds:r?availableRounds():[],
-          pane:verdictPane,userId:state.user.id,esc,fmt})
+          flipped:verdictFlipped,userId:state.user.id,esc,fmt})
       : sourceScope === "fantacalcio" && !r
         ? fantasyEmpty(l)
         : slipScope === "bar"
@@ -1721,7 +1722,7 @@ function bind(l, r) {
         if(slipScope===b.dataset.slipScope)return;
         persistDraft();selectedRoundId=r?.id||null;slipScope = b.dataset.slipScope;
         if(slipScope==='community'){
-          verdictPane='ranking';
+          verdictFlipped=false;
           if(!r?.settled)selectedRoundId=availableRounds().findLast(round=>round.settled)?.id??selectedRoundId;
         }
         hydrateDraft();
@@ -1729,19 +1730,11 @@ function bind(l, r) {
       }),
   );
   const verdictContent=$('.verdict-content');
+  releaseVerdictCard?.();
+  releaseVerdictCard=null;
   if(verdictContent){
-    const showVerdictPane=pane=>{
-      if(verdictPane===pane)return;
-      verdictPane=pane;
-      render();
-      $('.verdict-content')?.scrollTo(0,0);
-    };
-    document.querySelectorAll('[data-verdict-pane]').forEach(button=>button.onclick=()=>{
-      const {verdictPane:pane}=button.dataset;
-      showVerdictPane(pane);
-      $(`[data-verdict-pane="${pane}"]`)?.focus({preventScroll:true});
-    });
-    bindSwipeBack(verdictContent,()=>showVerdictPane(verdictPane==='ranking'?'recap':'ranking'),verdictPane==='ranking'?'right':'left');
+    releaseVerdictCard=bindVerdictCard(verdictContent,flipped=>{verdictFlipped=flipped;});
+    $('[data-open-verdict-honours]').onclick=()=>$('[data-verdict-honours]').showModal();
   }
   if ($("#open-studio")) $("#open-studio").onclick = openStudio;
   document.querySelectorAll("[data-ranking]").forEach(

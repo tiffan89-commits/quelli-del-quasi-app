@@ -69,13 +69,13 @@ export function matchAvailability(data,{open=false}={}){
 
 export const PITCH_FLIP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5M21 14a9 9 0 0 1-15 5l-3-3m0 5v-5h5"/></svg>';
 
-export function renderPitchFlip(front,back,label='Panchina',flipped=false){
+export function renderPitchFlip(front,back,label='Panchina',flipped=false,backLabel='Titolari'){
  return `<div class="pitch-flip-card${flipped?' is-flipped':''}">
       <div class="pitch-flip-face pitch-flip-front" ${flipped?'inert ':''}aria-hidden="${flipped}">${front}</div>
       <div class="pitch-flip-face pitch-flip-back" ${flipped?'':'inert '}aria-hidden="${!flipped}">${back}</div>
-      <button type="button" class="pitch-flip-button" data-pitch-flip="${label}" aria-pressed="${flipped}">
+      <button type="button" class="pitch-flip-button" data-pitch-flip="${label}" data-pitch-back-label="${backLabel}" aria-pressed="${flipped}">
         ${PITCH_FLIP_ICON}
-        <span>${flipped?'Titolari':label}</span>
+        <span>${flipped?backLabel:label}</span>
       </button>
     </div>`;
 }
