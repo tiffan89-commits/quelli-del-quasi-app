@@ -94,7 +94,7 @@ import {
   saveDraft,
   cleanPicks,
 } from "./slip-state.mjs";
-import { communityView, createVerdictCard } from "./community.mjs";
+import { verdictView, verdictRanking, createVerdictCard } from "./community.mjs";
 import { chatView, bindChat, stopChat, refreshChat } from "./chat.mjs";
 import {
   requestChatConsent,
@@ -132,6 +132,7 @@ let state = { user: null, leagues: [] },
   selectedRoundId = null;
 let rankingScope = "league",
   slipScope = "mine",
+  verdictPane = "ranking",
   activeMatchId = null;
 let authMode = initialPublicMode&&initialPublicMode!=='demo'?initialPublicMode:v2Invite ? "register" : "login",
   authMessage = "",
@@ -715,14 +716,8 @@ function slipsPage(l, r, m) {
     "</div>";
   const body =
     slipScope === "community"
-      ? (r ? '<div data-os-header>'+roundSelector(l,r)+'</div>' : '') + '<div data-os-content class="verdict-content">'+communityView(
-          l,
-          sourceScope,
-          esc,
-          fmt,
-          competitionScope,
-          r,
-        )+'</div>'
+      ? verdictView({league:l,source:sourceScope,competitionKey:competitionScope,round:r,rounds:r?availableRounds():[],
+          pane:verdictPane,userId:state.user.id,esc,fmt})
       : sourceScope === "fantacalcio" && !r
         ? fantasyEmpty(l)
         : slipScope === "bar"
@@ -1724,10 +1719,30 @@ function bind(l, r) {
     (b) =>
       (b.onclick = () => {
         if(slipScope===b.dataset.slipScope)return;
-        persistDraft();selectedRoundId=r?.id||null;slipScope = b.dataset.slipScope;hydrateDraft();
+        persistDraft();selectedRoundId=r?.id||null;slipScope = b.dataset.slipScope;
+        if(slipScope==='community'){
+          verdictPane='ranking';
+          if(!r?.settled)selectedRoundId=availableRounds().findLast(round=>round.settled)?.id??selectedRoundId;
+        }
+        hydrateDraft();
         render();
       }),
   );
+  const verdictContent=$('.verdict-content');
+  if(verdictContent){
+    const showVerdictPane=pane=>{
+      if(verdictPane===pane)return;
+      verdictPane=pane;
+      render();
+      $('.verdict-content')?.scrollTo(0,0);
+    };
+    document.querySelectorAll('[data-verdict-pane]').forEach(button=>button.onclick=()=>{
+      const {verdictPane:pane}=button.dataset;
+      showVerdictPane(pane);
+      $(`[data-verdict-pane="${pane}"]`)?.focus({preventScroll:true});
+    });
+    bindSwipeBack(verdictContent,()=>showVerdictPane(verdictPane==='ranking'?'recap':'ranking'),verdictPane==='ranking'?'right':'left');
+  }
   if ($("#open-studio")) $("#open-studio").onclick = openStudio;
   document.querySelectorAll("[data-ranking]").forEach(
     (b) =>
@@ -1916,7 +1931,7 @@ function loadBarVerdicts(r) {
   return barVerdictPending.get(key);
 }
 function bindBarSlips() {
-  const root = document.querySelector(".bar-table"),
+  const root = document.querySelector(".bar-table:not(.verdict-table)"),
     l = L(),
     r = R();
   bindBarSlipPages(root);
@@ -2469,11 +2484,12 @@ function applyLive(data){
   if(L()?.id!==data.league)return;
   const slipPage=page==='schedina'&&!preferredFanta();
   const selectorState=()=>JSON.stringify(availableRounds().map(round=>[round.id,roundAvailability(round)]));
-  const previous=slipPage?{id:R()?.id,options:selectorState()}:null;
+  const previousRound=slipPage?R():null;
+  const previous=slipPage?{id:previousRound?.id,settled:previousRound?.settled,options:selectorState()}:null;
   mergeLiveSnapshot(state,data);
   if(preferredFanta())return;
   const round=R();
-  if(previous&&!busy&&!draftConflict&&(round?.id!==previous.id||selectorState()!==previous.options)){
+  if(previous&&!busy&&!draftConflict&&(round?.id!==previous.id||selectorState()!==previous.options||slipScope==='community'&&round?.settled!==previous.settled)){
     if(round?.id!==previous.id)hydrateDraft();
     render();
   }
@@ -2481,6 +2497,10 @@ function applyLive(data){
   if(round){
     if($('.bar-ticket')&&!busy&&!offline&&!draftConflict)refreshBarTicket?.();
     patchSlipResults($('#app'),round,picks,isClosed(round));
+    const standings=$('.verdict-ranking');
+    if(standings&&round.settled&&data.rounds?.some(incoming=>incoming.id===round.id&&incoming.publicSlips)){
+      patchRegion(standings,verdictRanking({league:L(),source:sourceScope,competitionKey:competitionScope,round,userId:state.user.id,esc,fmt}));
+    }
   }
   const matches=[...(L().rounds||[]),...(state.calendar?.rounds||[])].flatMap(r=>r.matches);
   const credit=$('.v2-credits b');if(credit){const value=fmt(me()?.credits||0);if(credit.textContent!==value)credit.textContent=value;}

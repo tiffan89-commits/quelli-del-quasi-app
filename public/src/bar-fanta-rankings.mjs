@@ -1,4 +1,10 @@
 import {fantasyGroup} from './fantasy-accounts.mjs';
+export function rankingRow({uid,name,rank,value,unit,isMe,balance='',expandable=false},esc,fmt){
+ const attrs=`class="rankrow${isMe?' is-me':''}" data-ranking-user="${esc(uid)}"`;
+ const row=`<b class="green">${rank}</b><div>${esc(name)}${isMe?' <span class="pill">TU</span>':''}</div><b>${fmt(value)} <span class="tiny muted">${unit}</span></b>`;
+ return expandable?`<details ${attrs}><summary>${row}</summary>${balance}</details>`:
+  `<div ${attrs}><div class="rankrow-line">${row}</div>${balance}</div>`;
+}
 export function playerRanking(l,source,tab,user,esc,fmt,competition=null){
  if(!['points','credits'].includes(tab))tab='points';
  const fantasy=source==='fantacalcio',group=fantasyGroup(l,competition)||{members:[],bookmakerCompetitions:0},book=!fantasy||group.bookmakerCompetitions>0;
@@ -7,11 +13,9 @@ export function playerRanking(l,source,tab,user,esc,fmt,competition=null){
  const modes=book?'<div class="ranking-metric" data-os-header role="group" aria-label="Ordina classifica">'+[['points','Punti'],['credits','Crediti']].map(([id,label])=>'<button type="button" data-ranking-metric="'+id+'" aria-pressed="'+(id===tab)+'">'+label+'</button>').join('')+'</div>':'';
  const rows=members.map(m=>{
   const t=totals(m),isMe=m.uid===user.id,credits=tab==='credits'&&book;
-  const attrs=`class="rankrow${isMe?' is-me':''}" data-ranking-user="${esc(m.uid)}"`;
-  const row=`<b class="green">${1+members.filter(x=>metric(x)>metric(m)).length}</b><div>${esc(m.name)}${isMe?' <span class="pill">TU</span>':''}</div><b>${fmt(metric(m))} <span class="tiny muted">${credits?'cr':'pt'}</span></b>`;
   const balance=`<p class="rank-balance">${fmt(t.credits)} disponibili · ${fmt(t.committed)} impegnati</p>`;
-  return fantasy?`<details ${attrs}><summary>${row}</summary>${balance}</details>`:
-   `<div ${attrs}><div class="rankrow-line">${row}</div>${credits&&t.committed?balance:''}</div>`;
+  return rankingRow({uid:m.uid,name:m.name,rank:1+members.filter(x=>metric(x)>metric(m)).length,value:metric(m),
+   unit:credits?'cr':'pt',isMe,balance:fantasy||credits&&t.committed?balance:'',expandable:fantasy},esc,fmt);
  }).join('');
  return '<section class="round-heading"><div><div class="eyebrow">'+(fantasy?'IL FANTA DEL TUO BAR':'LE SCHEDINE DEL BAR')+'</div><h1>'+esc(fantasy?group.leagueName||'Fantacalcio':'Classifica del Bar')+'</h1><p>'+esc(fantasy?'Punti e crediti delle schedine su questa fantalega.':'Punti e crediti delle schedine del campionato.')+'</p></div></section>'+modes+'<div class="bar-rankings" data-os-content data-os-flow><div class="card ranking-rows">'+rows+'<p class="tiny muted">'+(fantasy?'Portafoglio dedicato a questa fantalega. Le altre leghe e il campionato hanno saldi e classifiche separati.':'Portafoglio del campionato, separato dai saldi delle fantaleghe.')+'</p><p class="tiny muted">A pari merito la posizione è condivisa.</p></div></div>';
 }
