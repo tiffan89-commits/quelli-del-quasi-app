@@ -38,7 +38,8 @@ import { newLeague, stateFor } from "../lib/game.mjs";
 import { groupMatches } from "../public/match-layout.mjs";
 import { predictionStatus } from "../public/prediction.mjs";
 import * as slipState from "../public/src/slip-state.mjs";
-import { communityView, createVerdictCard } from "../public/src/community.mjs";
+import { bindVerdictCard, createVerdictCard, verdictView } from "../public/src/community.mjs";
+import { trackVerdictMovement, verdictSlips, verdictStandings } from "../public/src/verdict-standings.mjs";
 import {
   playerRanking,
   fantasyTableView,
@@ -48,7 +49,6 @@ import {restoreRoundCalendarScroll} from '../public/src/round-calendar.mjs';
 import { leagueDashboard, countdownLabel } from '../public/src/league-dashboard.mjs';
 import { avatarSvg, AVATAR_OPTIONS } from '../public/src/avatar.mjs';
 import {quasiScene,bindQuasiZoom} from '../public/src/quasi-scene.mjs';
-import {barSlipsView,barVerdictPatch,barProfileView,bindBarSlipPages} from '../public/src/bar-slips.mjs';
 import {rosterView} from '../public/src/quasi-roster.mjs';
 import {achievementBoard} from '../public/src/achievement-board.mjs';
 import {renderLineup} from '../public/src/lineup-pitch.mjs';
@@ -124,7 +124,7 @@ test("live results render inside the slip, calendar remains clickable, standings
     readAppRoute,writeAppRoute,saveOnce,applySlipReceipt,loadAppStyles(){},displayCache,clearDisplayCaches,retainAppHeader(){},barModeSwitch,preferredFanta:()=>false,leaveFanta(){},clearFantaSessions(){},enterFanta(){fantaEntries++;},
     createSportsPush(){return {start(){},wake(){},stop(){}};},trackAuctionBadges(){},paintAuctionBadges(){},mergeChatSummary,paintChatBadges,
     createLiveChannel(){return {start(){},wake(){},stop(){}};},requestJson:async()=>{requestCount++;if(blockRequests)return new Promise(resolve=>pendingRequests.push(resolve));return state;},
-    barSlipsView,barVerdictPatch,barProfileView,bindBarSlipPages,renderFantaNotificationSettings,
+    renderFantaNotificationSettings,
     randomLeagueControls,bindRandomLeagues,
     fantasyAccount,fantasyGroup,fantasyWalletKey,
     isLeagueEntryPage,renderLeagueEntry,renderLeagueOnboarding,bindLeagueCreation,leagueWorkspace,barLeagueFallback,bindLeagueWorkspace,refreshFantaMembership(){},
@@ -139,12 +139,12 @@ test("live results render inside the slip, calendar remains clickable, standings
     serieACalendar,restoreRoundCalendarScroll,
     hubHead,hubTile,appWhatsappInvite,signupShareData,
     leagueDashboard, countdownLabel, quasiScene, rosterView, achievementBoard, avatarSvg, AVATAR_OPTIONS, whatsappInvite,renderAppInvite,bindAppInvites,
-    fantaQuasiTeaser,fantaQuasiPage,bindFantaQuasi(){},bindQuasiZoom,barSlipsView,barVerdictPatch,barProfileView,bindBarSlipPages,
+    fantaQuasiTeaser,fantaQuasiPage,bindFantaQuasi(){},bindQuasiZoom,
     bindRoster(){},openQuasiStudio(){},renderLineup,bindLineupPitch(){},
     rewardsView,roomSvg,REWARD_SLOTS,
     bindProgression(){},bindRewards(){},bindStyledSelects(){},syncStyledSelects(){},closeStyledSelect(){},pushSupported(){return false;},enableLeagueNotifications(){},
     ...slipState,
-    communityView,slipCreditReserve,slipStakeLimit,
+    bindVerdictCard,verdictView,trackVerdictMovement,verdictSlips,verdictStandings,slipCreditReserve,slipStakeLimit,
     createVerdictCard,
     integrationBindings() {},
     playerRanking,
@@ -238,9 +238,11 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.equal(nav.includes("Regolamento"), false);
   assert.equal(nav.includes('data-page="altri"'), false);
   assert.match(html, /La mia schedina/);
-  assert.match(html, /Le schedine del Bar/);
-  vm.runInContext("slipScope='bar';render()", ctx);
-  assert.match(html, /Le schedine del bar/i);
+  assert.doesNotMatch(html, /data-slip-scope="bar"/);
+  assert.match(html, /data-slip-scope="community"/);
+  vm.runInContext("R().closed=true;slipScope='community';render()", ctx);
+  assert.match(html, /Verdetto parziale/);
+  assert.match(html, /Classifica punti di giornata/);
   vm.runInContext("slipScope='mine';render()", ctx);
   assert.match(nav, /data-v2-tab="schedina"/);
   vm.runInContext("page='calendario';barCalendar.openRound=state.calendar.rounds[0].number;render()", ctx);
