@@ -7,6 +7,7 @@ import {defaultSlipRound,selectableSlipRounds,selectablePublicSlipRounds} from '
 import {createFantaSlips} from '../public/src/fanta/schedine.mjs';
 import {communityView,createVerdictCard,verdictView} from '../public/src/community.mjs';
 import {barSlipsView} from '../public/src/bar-slips.mjs';
+import {verdictStandings,trackVerdictMovement} from '../public/src/verdict-standings.mjs';
 const now=Date.parse('2026-11-03T14:00Z'),odds={1:2,X:3,2:4};
 const round=(number,extra={})=>({id:'r'+number,title:'Giornata '+number,number,kickoff:'2026-11-06T19:45Z',matches:[{id:'m'+number,home:'Casa',away:'Ospiti',odds,status:'NS'}],...extra});
 const past=round(10,{settled:true,closed:true,kickoff:'2026-11-01T14:00Z',matches:[{id:'m10',home:'Casa',away:'Ospiti',odds,status:'FT',score:[2,0]}]}),open=round(11);
@@ -38,14 +39,14 @@ test('entering Bar slip starts on open round; pressing its active menu is a true
  vm.runInContext("navigatePage('schedina')",ctx);assert.equal(ctx.selectedRoundId,null);assert.equal(ctx.slipScope,'mine');assert.equal(rendered,1);assert.equal(hydrated,1);
  const counts=[rendered,persisted,hydrated,scrolled];ctx.selectedRoundId='r10';vm.runInContext("navigatePage('schedina')",ctx);assert.equal(ctx.selectedRoundId,'r10');assert.deepEqual([rendered,persisted,hydrated,scrolled],counts);
 });
-test('Bar subsection switch pins displayed round across mine, bar and verdict',()=>{
- const {document}=parseHTML('<button data-slip-scope="mine"></button><button data-slip-scope="bar"></button><button data-slip-scope="community"></button>');
+test('Bar keeps displayed historical round, but a future round leaves verdict free to select the latest started day',()=>{
+ const {document}=parseHTML('<button data-slip-scope="mine"></button><button data-slip-scope="community"></button>');
  const ctx={document,$:selector=>document.querySelector(selector),r:past,selectedRoundId:null,slipScope:'mine',verdictFlipped:true,releaseVerdictCard:null,availableRounds:()=>[past,open],persistDraft:()=>{},hydrateDraft:()=>{},render:()=>{}};vm.createContext(ctx);
  const start=source.indexOf('  document.querySelectorAll("[data-slip-scope]")'),end=source.indexOf('  if ($("#open-studio"))',start);vm.runInContext(source.slice(start,end),ctx);
- for(const sub of ['bar','community','mine']){document.querySelector(`[data-slip-scope="${sub}"]`).onclick();assert.equal(ctx.selectedRoundId,'r10');assert.equal(ctx.slipScope,sub);}
+ for(const sub of ['community','mine']){document.querySelector(`[data-slip-scope="${sub}"]`).onclick();assert.equal(ctx.selectedRoundId,'r10');assert.equal(ctx.slipScope,sub);}
  ctx.r=open;ctx.verdictFlipped=true;
  document.querySelector('[data-slip-scope="community"]').onclick();
- assert.equal(ctx.selectedRoundId,'r10');
+ assert.equal(ctx.selectedRoundId,null);
  assert.equal(ctx.verdictFlipped,false);
 });
 test('Fanta subsections preserve old selection, re-entry resets to open and unknown future routes are ignored',()=>{
@@ -77,10 +78,10 @@ test('daily Bar ranking uses only the chosen round results, with shared position
  const options={league,source:'seriea',round:past,rounds:[past,open],flipped:false,userId:'b',esc:String,fmt};
  const view=o=>parseHTML(verdictView({...options,...o})).document;
  const rank=view();
- assert.deepEqual([...rank.querySelectorAll('.rankrow-line')].map(row=>[...row.children].map(cell=>cell.textContent)),[
+ assert.deepEqual([...rank.querySelectorAll('.verdict-standing-line')].map(row=>['.verdict-position','.verdict-standing-name','.verdict-standing-score>b'].map(selector=>row.querySelector(selector).textContent)),[
   ['1','Anna','4,5 pt'],['1','Bruno TU','4,5 pt'],['3','Carla','0 pt'],['4','Dario','-1 pt']
  ]);
- assert.equal(rank.querySelector('.rankrow.is-me').dataset.rankingUser,'b');
+ assert.equal(rank.querySelector('.verdict-standing.is-me').dataset.rankingUser,'b');
  const other=parseHTML(barSlipsView({l:league,r:past,uid:'b',fmt,rounds:options.rounds,sourceOf:()=> 'seriea'})).document;
  assert.equal(rank.querySelector('.bar-head').outerHTML,other.querySelector('.bar-head').outerHTML);
  assert.equal(rank.querySelector('.pitch-flip-front').hasAttribute('inert'),false);
@@ -91,9 +92,38 @@ test('daily Bar ranking uses only the chosen round results, with shared position
  assert.ok(recap.querySelector('.pitch-flip-front[inert] .verdict-ranking'));
  assert.ok(recap.querySelector('.pitch-flip-back:not([inert]) [data-open-verdict-honours]'));
  assert.equal(recap.querySelector('.pitch-flip-button span').textContent,'Classifica');
- assert.equal(view({round:open}).querySelector('.rankrow'),null);
+ assert.equal(view({round:{...open,publicSlips:players}}).querySelector('.verdict-standing'),null);
  const fallback=view({league:{members},round:{...past,publicSlips:[{uid:'a',points:7,pointsSettled:false},{uid:'b',points:0,pointsSettled:true}]}});
- assert.deepEqual([...fallback.querySelectorAll('.rankrow')].map(row=>row.dataset.rankingUser),['b']);
+ assert.deepEqual([...fallback.querySelectorAll('.verdict-standing')].map(row=>row.dataset.rankingUser),['b']);
+});
+
+test('partial verdict uses accepted odds, skips voided picks, preserves changes on clock ticks and recovers final overtakes',()=>{
+ const matches=[
+  {id:'early',home:'Casa',away:'Ospiti',kickoff:'2026-11-06T17:00Z',status:'FT',score:[2,0],odds},
+  {id:'late',home:'Blu',away:'Rossi',kickoff:'2026-11-06T19:45Z',status:'LIVE',liveScore:[0,1],odds},
+  {id:'next',home:'Nord',away:'Sud',kickoff:'2026-11-07T18:00Z',status:'NS',odds},
+ ];
+ const a={uid:'a',picks:{early:'1',late:'1',next:'1'},acceptedOdds:{early:2.7},voidPicks:['next']};
+ const b={uid:'b',picks:{early:'X',late:'2'},acceptedOdds:{late:4.8}};
+ const members=[{uid:'a',name:'Anna'},{uid:'b',name:'Bruno'}];
+ const current=round(11,{closed:true,pointScoring:'seriea-quota-v1',matches,publicSlips:[a,b]});
+ const ranking=verdictStandings(null,current,members);
+ assert.deepEqual(ranking.map(row=>[row.uid,row.rank,row.change,row.points]),[['b',1,1,4.8],['a',2,-1,2.7]]);
+ assert.deepEqual(ranking[1].segments.map(({state,live,selected})=>[state,live,selected]),[
+  ['yes',false,true],['no',true,true],['pending',false,false],
+ ]);
+ const initial=trackVerdictMovement(null,current.id,ranking);
+ const flipped=verdictStandings(null,{...current,matches:[matches[0],{...matches[1],liveScore:[2,1]},matches[2]]},members);
+ const moved=trackVerdictMovement(initial,current.id,flipped);
+ assert.deepEqual([...moved.changes],[['a',1],['b',-1]]);
+ assert.strictEqual(trackVerdictMovement(moved,current.id,flipped),moved);
+ const finished={...current,settled:true,matches:[matches[0],{...matches[1],status:'FT',score:[0,1]}],publicSlips:[
+  {...a,points:2.7,pointsSettled:true},{...b,points:4.8,pointsSettled:true}
+ ]};
+ const rendered=parseHTML(verdictView({league:{members},source:'seriea',round:finished,rounds:[finished],userId:'a',esc:String,fmt:String})).document;
+ assert.equal(rendered.querySelector('.verdict-stage').textContent,'Sorpassi finali');
+ assert.equal(rendered.querySelector('[data-verdict-slip="b"] .verdict-move').textContent,'↑1');
+ assert.equal(rendered.querySelector('[data-verdict-slip="a"] .bar-home-segments').getAttribute('aria-label'),'1 pronostico corretto su 2');
 });
 
 test('Bar verdict honours the best positive net return independently of the points winner',()=>{
