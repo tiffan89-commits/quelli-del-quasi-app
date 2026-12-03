@@ -136,6 +136,25 @@ test('partial verdict uses accepted odds, skips voided picks, preserves changes 
  assert.equal(rendered.querySelector('[data-verdict-slip="a"] .bar-home-segments').getAttribute('aria-label'),'1 pronostico corretto su 2');
 });
 
+test('verdict shows tied last places and counts them in the Bar honours with distinct arrows',()=>{
+ const players=(...points)=>points.map((value,i)=>({uid:['a','b','c'][i],points:value,correct:1,total:2,wrong:1,picks:{m10:'1'}}));
+ const archived=[{id:past.id,title:past.title,players:players(2,2,8)},
+  {id:'older',players:players(0,8,7)},{id:'all-tied',players:players(1,1,1)},{id:'single',players:players(0)}];
+ const recent={...past,id:'recent',publicSlips:players(9,1,6).map(p=>({...p,pointsSettled:true}))};
+ const league={members:[{uid:'a',name:'Anna'},{uid:'b',name:'Bruno'},{uid:'c',name:'Carla'}],
+  rounds:[past,recent],community:{seriea:{history:archived,honours:[{uid:'a',almost:1},{uid:'b'},{uid:'c'}]}}};
+ const page=round=>parseHTML(communityView(league,'seriea',String,String,null,round)).document;
+ const historical=page(past);
+ assert.match(historical.querySelector('.verdict-worst').textContent,/Peggiori di giornata\s+Anna · Bruno\s*2 punti/);
+ assert.equal(page(recent).querySelector('.verdict-worst strong').textContent,'Bruno');
+ const honours=[...historical.querySelectorAll('.honour')];
+ assert.match(honours[0].querySelector('.honour-worst').textContent,/↓ 2 volte peggiore/);
+ assert.match(honours[0].querySelector('.honour-almost').textContent,/↑ 1 volta “quasi”/);
+ assert.match(honours[1].querySelector('.honour-worst').textContent,/↓ 2 volte peggiore/);
+ assert.equal(honours[2].querySelector('.honour-worst'),null);
+ const tied=page({...past,id:'all-tied'});
+ assert.equal(tied.querySelector('.verdict-worst'),null);
+});
 test('Bar verdict honours the best positive net return independently of the points winner',()=>{
  const members=[{uid:'p',name:'Punti'},{uid:'g',name:'Guadagno & C.'},{uid:'r',name:'Ritorno'},{uid:'t',name:'Pari'}];
  const slips=[

@@ -5,6 +5,7 @@ import {footballComparison,footballPenalties,footballPlayerStats} from './footba
 import {bindLineupPitch,matchAvailability,renderLineup} from './lineup-pitch.mjs';
 import {patchRegion} from './live-channel.mjs';
 import {bindPullDown} from './match-page.mjs';
+import {animatePaneChange} from './pane-swipe.mjs';
 import {assistBootIcon,ballIcon,substitutionMark} from './pitch-events.mjs';
 import {playerSurname} from './player-label.mjs';
 
@@ -274,7 +275,10 @@ export function mountFootballMatch(root,match,{initialTab}={}){
  };
  panels.forEach((panel,index)=>bindMatchTabSwipe(panel,direction=>{
   const next=panels[index+direction];
-  if(next)select(next.dataset.liveMatchPanel);
+  if(next)animatePaneChange(panel,direction,()=>{
+   select(next.dataset.liveMatchPanel);
+   return next;
+  });
  }));
  root.onclick=event=>{
   const button=event.target.closest?.('[data-live-match-tab],[data-open-match-stats],[data-pitch-player-detail]');

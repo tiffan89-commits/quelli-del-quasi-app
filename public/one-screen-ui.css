@@ -94,9 +94,6 @@ html.os-on main.os-root .portfolio-mini{padding:9px 14px!important}
 /* ---------- Bar · Classifica: Punti/Crediti a segmenti, righe da 40 px, la tua riga fissa ---------- */
 html.os-on main.os-root:has(.ranking-metric)>.round-heading{display:none}
 html.os-on main.os-root .ranking-rows{padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
-html.os-on main.os-root .ranking-metric{display:flex!important;gap:3px!important;margin:0 0 6px!important;padding:3px!important;border:1px solid var(--line);border-radius:999px;background:#0f1c18}
-html.os-on main.os-root .ranking-metric>button{flex:1;min-height:32px!important;padding:5px 8px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:var(--muted)!important;font:600 12px 'DM Sans',sans-serif!important;box-shadow:none!important}
-html.os-on main.os-root .ranking-metric>button[aria-pressed="true"]{background:var(--lime)!important;color:#10200f!important}
 html.os-on main.os-root .rankrow>:is(summary,.rankrow-line){min-height:40px!important;padding:0 4px!important;gap:10px!important;font-size:14px}
 html.os-on main.os-root .rankrow.is-me>:is(summary,.rankrow-line),html.os-on .os-pin{background:#1b2f23}
 html.os-on main.os-root .rankrow.is-me>:is(summary,.rankrow-line){border-radius:10px}
@@ -338,12 +335,14 @@ html.os-on main.os-root .bar-tile .bar-stub-head span+span{font-size:10px}
 }
 
 .serie-standings .serie-table{min-width:0;width:100%;table-layout:fixed;font-size:clamp(9px,2.8vw,14px)}
-.serie-standings .serie-table :is(th,td){padding:0 1px;height:clamp(17px,calc((var(--os-h,530px) - 12px)/21),26px)}
+.serie-standings .serie-table :is(th,td){padding:4px 2px;height:44px}
+.serie-standings .serie-table thead th{height:30px;color:var(--muted)}
 .serie-standings .serie-table :is(th,td):first-child{width:7%}
-.serie-standings .serie-table :is(th,td):nth-child(2){width:33%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.serie-standings .serie-table .team-logo{width:16px;height:16px;flex:none}
-.serie-standings .serie-table .team-label svg{width:15px;height:16px}
-.serie-standings .serie-table .team-label>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.serie-standings .serie-table :is(th,td):nth-child(2){width:37%;text-align:left}
+.serie-standings .serie-table th[scope=row] .team-label{display:flex;align-items:center;gap:5px;line-height:1.12;font-size:clamp(13px,3.8vw,16px);font-weight:750;white-space:normal}
+.serie-standings .serie-table .team-logo{width:24px;height:24px;flex:none}
+.serie-standings .serie-table .team-label svg{width:23px;height:23px}
+.serie-standings .serie-table .team-label>span:last-child{min-width:0;overflow-wrap:anywhere}
 .serie-standings .serie-table-card{padding-block:2px!important}
 
 .president-group[data-president-section="persone"]:not([open]){display:none}
@@ -439,6 +438,9 @@ button.verdict-standing-line:is(:hover,:focus-visible){background:color-mix(in s
 .verdict-award .verdict-award-note{margin:1px 0 3px;color:var(--muted);font-size:11px;line-height:1.25}
 .verdict-award button{margin-top:auto;min-height:30px;padding:3px 5px;font-size:11px}
 .verdict-almost{--verdict-accent:#ffb8a2}
+.verdict-worst{--verdict-accent:#ff9b94}
+.honour-almost b{color:#86e7bd}
+.honour-worst b{color:#ff9b94}
 .verdict-surprise{--verdict-accent:#9dd7fa}
 :is(.verdict-almost,.verdict-surprise){margin-block:7px;padding:7px 8px;border:1px solid color-mix(in srgb,var(--verdict-accent) 45%,var(--panel));border-radius:13px;background:color-mix(in srgb,var(--verdict-accent) 9%,var(--panel))}
 :is(.verdict-almost,.verdict-surprise) h3{color:var(--verdict-accent)}
@@ -741,6 +743,9 @@ body[data-game-mode] .bar-slip-top .quasi-select-button{
 }
 .bar-slip-top .quasi-select-arrow{inset-inline-end:11px;width:7px;height:7px}
 .bar-slip-screen>.bar-ticket-tabs{flex:none;margin:8px 12px 4px;box-sizing:border-box}
+.bar-slip-stage,.bar-slip-panel{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden}
+.pane-swipe-outgoing{position:fixed;z-index:5;overflow:hidden;pointer-events:none}
+.pane-swipe-outgoing>:only-child{box-sizing:border-box;width:100%!important;height:100%!important;margin:0!important}
 .bar-ticket-tabs button{min-width:0;padding:4px 3px;font-size:clamp(12px,3.8vw,15px)}
 .bar-ticket-reference{
   flex:1;min-width:0;min-height:0;margin:6px 12px 0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
@@ -750,7 +755,8 @@ body[data-game-mode] .bar-slip-top .quasi-select-button{
   box-sizing:border-box;height:100%;overflow:auto;overscroll-behavior:contain;
 }
 .ticket-actions-reference{flex:none;margin:6px 12px 8px}
-#app>main.bar-slip-screen>.bar-ticket{
+.ticket-actions-reference .ticket-return{min-width:0;min-height:44px;padding:5px 6px;margin:0;font-size:14px;font-weight:800;color:var(--mode-accent);border-color:var(--mode-accent)}
+#app>main.bar-slip-screen .bar-slip-panel>.bar-ticket{
   box-sizing:border-box;width:100%;max-width:100%;
   padding:8px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
 }
