@@ -83,6 +83,7 @@ import {openHomeStory} from './home-stories.mjs';
 import {mergeChatSummary,paintChatBadges} from './chat-badges.mjs';
 let requestedSlip=new URLSearchParams(location.search).get('slip'),requestedSlipRound=new URLSearchParams(location.search).get('round');
 import {calendarMatchTab,serieACalendar} from './bar-calendar.mjs';
+import {openSerieATeamSheet} from './seriea-team-sheet.mjs';
 import {restoreRoundCalendarScroll} from './round-calendar.mjs';
 import { playerRanking, fantasyTableView } from "./bar-fanta-rankings.mjs";
 import {
@@ -1528,6 +1529,13 @@ function bindBarTicketPanes(main){
   main.addEventListener('click',event=>{
     if(event.target.closest('[data-bar-ticket-exit]')){void requestBarTicketExit();return;}
     if(event.target.closest('[data-bar-ticket-return]')){selectPane('schedina',{focus:true});return;}
+    const team=event.target.closest('[data-serie-team]');
+    if(team){
+      const index=state.standings?.rows.findIndex(row=>row.name===team.dataset.serieTeam)??-1;
+      if(index>=0)openSerieATeamSheet(team,{...state.standings.rows[index],rank:index+1},
+        name=>api('seriea-team?'+new URLSearchParams({team:name})));
+      return;
+    }
     const button=event.target.closest('[data-bar-ticket-pane]');
     if(button)selectPane(button.dataset.barTicketPane,{focus:true});
   });
@@ -1920,7 +1928,9 @@ function serieATable() {
   const t = state.standings;
   if (!t) return '<div class="serie-standings"><p class="card">Classifica in aggiornamento.</p></div>';
   const columns=["#","Squadra","Pt","PG","V","N","P","GF","GS","DR"];
-  const rows=t.rows.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"><td>${i+1}</td><th scope="row">${teamLabel(x.name,{fantasy:false})}</th><td><b class="green">${x.points}</b></td>${["played","won","drawn","lost","gf","gs","dr"].map(k=>`<td>${x[k]}</td>`).join('')}</tr>`).join('');
+  const rows=t.rows.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"><td>${i+1}</td><th scope="row">
+   <button type="button" id="serie-team-${encodeURIComponent(x.name)}" data-serie-team="${esc(x.name)}" aria-haspopup="dialog" aria-label="Dettaglio ${esc(x.name)}">${teamLabel(x.name,{fantasy:false})}<span aria-hidden="true">›</span></button>
+  </th><td><b class="green">${x.points}</b></td>${["played","won","drawn","lost","gf","gs","dr"].map(k=>`<td>${x[k]}</td>`).join('')}</tr>`).join('');
   return `<div class="serie-standings"><h2 class="sr-only">Classifica del campionato</h2><div class="serie-table-card"><table class="serie-table"><thead><tr>${columns.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // Verdicts for the whole table arrive in one light request shared by both sides of every tile.

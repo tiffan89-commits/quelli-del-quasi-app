@@ -88,8 +88,6 @@ body.fs-open>#open-chat,body.fs-open #league-chat-widget,html.studio-active #ope
 .statistics-more{margin:8px 0}.statistics-more>summary{display:flex;justify-content:center;align-items:center;gap:6px;cursor:pointer;list-style:none;color:var(--lime);font-size:13px;font-weight:700;padding:12px}.statistics-more>summary::-webkit-details-marker{display:none}.statistics-more[open]>summary span{transform:rotate(180deg)}.stats-team-tabs{display:flex;gap:8px;margin:16px 0 8px}.stats-team-tabs button{flex:1;min-width:0;padding:10px 8px;font-size:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted)}.stats-team-tabs button[aria-selected=true]{background:var(--lime);color:var(--bg)}[data-stats-panel][hidden]{display:none!important}.match-statistics .rule-table{font-size:12px}.match-statistics .rule-table td,.match-statistics .rule-table th{padding:8px 6px}
 .fanta-table-full{min-width:720px!important;table-layout:fixed}.fanta-table-full th:nth-child(n),.fanta-table-full td:nth-child(n){display:table-cell!important}.fanta-table-full th:nth-child(2),.fanta-table-full td:nth-child(2){width:230px;min-width:230px}.fanta-table-full th:nth-child(n+3),.fanta-table-full td:nth-child(n+3){width:48px}.fanta-table-full th:last-child,.fanta-table-full td:last-child{width:70px}.fanta-table-scroll{overscroll-behavior-x:contain}.fanta-table-full .fanta-team-copy small{white-space:normal}
 
-.v2-tabbar[aria-label="Navigazione principale"]{grid-template-columns:repeat(4,minmax(0,1fr))}
-
 .slip-team-label>.team-logo{width:25px;height:28px;min-width:25px;margin:0;flex:none}
 
 /* Lock the document width, while horizontal rails remain independent scrollers. */

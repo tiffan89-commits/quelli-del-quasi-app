@@ -916,6 +916,48 @@ body.match-page-active main.match-page.live-match-page{
 .live-player-figures div{display:grid;align-content:center;gap:3px;padding:8px 4px;border:1px solid var(--line);border-radius:9px;text-align:center;background:var(--bg)}
 .live-player-figures dt{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 .live-player-figures dd{margin:0;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums}
+.serie-table [data-serie-team]{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;
+  width:100%;min-height:44px;padding:0 2px;background:none;border:0;color:inherit;text-align:start
+}
+.serie-table [data-serie-team]>span:last-child{flex:none;color:var(--mode-accent);font-weight:750}
+.serie-team-sheet[open]{animation:league-sheet-in 200ms ease-out}
+.serie-team-sheet.is-sheet-dragging{animation:none;transform:translateY(var(--sheet-drag))}
+.serie-team-sheet [data-sheet-grip]{touch-action:none}
+.serie-team-heading{display:grid;grid-template-columns:42px minmax(0,1fr) auto 44px}
+.serie-team-heading h2{font:700 clamp(24px,6.6vw,32px)/1.05 'Barlow Condensed',sans-serif}
+.serie-team-heading>.club-kit{box-sizing:border-box;width:42px;height:42px;display:grid;place-items:center;
+  margin:0;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:11px}
+.serie-team-standing{display:grid;justify-items:end;padding-inline:3px;line-height:1.15}
+.serie-team-standing strong{color:var(--mode-accent);font-size:19px}
+.serie-team-standing small{white-space:nowrap;color:var(--muted)}
+.serie-team-sheet h3{margin:14px 0 7px;font:700 22px/1 'Barlow Condensed',sans-serif}
+.serie-team-metrics,.serie-team-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.serie-team-stat,.serie-team-result{
+  min-width:0;padding:8px 4px;border:1px solid var(--line);border-radius:10px;
+  text-align:center;background:var(--bg)
+}
+.serie-team-stat{display:grid;place-content:center;line-height:1.15}
+.serie-team-stat strong{font:700 26px/1 'Barlow Condensed',sans-serif}
+.serie-team-stat b{font-size:12px}
+.serie-team-stat small{margin-top:5px;color:var(--muted);font-size:11px;line-height:1.25}
+.serie-team-form{
+  --form-color:var(--muted);aspect-ratio:1;align-self:stretch;
+  border-color:color-mix(in srgb,var(--form-color) 45%,var(--line));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--form-color) 23%,var(--bg)),var(--bg))
+}
+.serie-team-form strong{color:var(--form-color);font-size:30px}
+.serie-team-form strong span{font-size:.65em}
+.serie-team-results{margin:0;padding:0;list-style:none}
+.serie-team-result.is-win{border-color:#6ebe9d}
+.serie-team-result.is-loss{border-color:#d17e7e}
+.serie-team-result.is-draw{border-color:#7c8f89}
+.serie-team-result strong{font-variant-numeric:tabular-nums}
+.serie-team-result small{white-space:nowrap}
+.serie-team-result :is(small,span:not(.sr-only)){color:var(--muted);font-size:11px}
+.serie-team-result span:not(.sr-only){display:block;overflow-wrap:anywhere;margin-top:3px}
+@media(min-width:480px){.serie-team-results{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.serie-team-sheet[open]{animation:none}}
 body.match-page-active main.match-page.live-match-page:has(>#live-match-formazioni:not([hidden])){
   display:flex;flex-direction:column;
   height:calc(100dvh - var(--ux-header-height,64px) - var(--app-tabbar-height,84px));

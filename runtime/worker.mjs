@@ -6,6 +6,7 @@ import {installRuntimeLogging} from './observability.mjs';
 import {syncDns} from './ddns.mjs';
 import {refreshInsights} from '../lib/admin-insights/service.mjs';
 import {startMemoryGuard} from './memory-guard.mjs';
+import {refreshSerieATeamForm,teamFormDay} from '../lib/operations/seriea-team-form.mjs';
 configure();process.env.SELFHOST_PROCESS_ROLE='worker';installRuntimeLogging('worker');
 await startMemoryGuard();
 if(process.env.SELFHOST_MAINTENANCE==='true'){
@@ -21,9 +22,18 @@ if(process.env.SELFHOST_SCHEDULER_ENABLED==='true'){
 }
 let stopping=false,lastMinute=-1,lastHealth=0,lastDns=0,dnsPending=null,dispatchPending=null,lastDispatch=null;process.once('SIGTERM',()=>stopping=true);process.once('SIGINT',()=>stopping=true);
 let insightsPending=null,lastInsights=0;
+let formPending=null,formDay=null,lastFormAttempt=-Infinity;
 console.info('QUASI_WORKER_READY',JSON.stringify({scheduler:process.env.SELFHOST_SCHEDULER_ENABLED==='true',external:process.env.SELFHOST_ALLOW_EXTERNAL==='true'}));
 async function pulse(){
  const now=Date.now(),minute=Math.floor(now/60000);
+ if(process.env.SELFHOST_SCHEDULER_ENABLED==='true'&&!formPending&&now-lastFormAttempt>=300000&&formDay!==teamFormDay(now)){
+  lastFormAttempt=now;
+  formPending=refreshSerieATeamForm({now}).then(result=>{
+   if(result.busy)return;
+   formDay=teamFormDay(now);
+   if(!result.skipped)console.info('SERIEA_TEAM_FORM_REFRESH',JSON.stringify(result));
+  }).catch(e=>console.error('SERIEA_TEAM_FORM_FAILED',e.code||e.name)).finally(()=>{formPending=null;});
+ }
  if(process.env.ADMIN_INSIGHTS_ENABLED==='true'&&process.env.SELFHOST_ALLOW_EXTERNAL==='true'&&!insightsPending&&now-lastInsights>=60000){lastInsights=now;insightsPending=refreshInsights().then(result=>{if(!result.skipped)console.info('ADMIN_INSIGHTS_REFRESH',JSON.stringify(result));}).catch(e=>console.error('ADMIN_INSIGHTS_FAILED',e.code||e.name)).finally(()=>{insightsPending=null;});}
  if(process.env.NETLIFY_DDNS_ENABLED==='true'&&!dnsPending&&now-lastDns>=300000){lastDns=now;dnsPending=syncDns({fetcher:network,dryRun:false}).then(result=>console.info('QUASI_DDNS',JSON.stringify(result))).catch(e=>console.error('QUASI_DDNS_FAILED',e.message?.startsWith('DDNS_')?e.message:e.code||e.name)).finally(()=>{dnsPending=null;});}
  if(process.env.SELFHOST_SCHEDULER_ENABLED==='true'&&process.env.SELFHOST_ALLOW_EXTERNAL==='true'&&minute!==lastMinute&&!dispatchPending){lastMinute=minute;dispatchPending=(async()=>{try{const result=await dispatch();let body;try{body=await result.clone().json();}catch{}lastDispatch={at:new Date().toISOString(),status:result.status,body};if(result.status>=400)console.error('DISPATCH_UNAVAILABLE');}catch(e){lastDispatch={at:new Date().toISOString(),error:e.code||e.name};console.error('DISPATCH_FAILED',e.code||e.name);}})().finally(()=>{dispatchPending=null;});}
@@ -37,4 +47,4 @@ async function consume(accept){while(!stopping){let result;try{result=await proc
 }}
 // A long catalog/rebuild job cannot block the minute dispatcher or the live lane.
 const clock=setInterval(()=>pulse().catch(e=>console.error('LOCAL_PULSE_FAILED',e.code||e.name)),1000);
-try{await pulse();await Promise.all([consume(isLive),consume(isInstant),consume(isForecast),consume(job=>!isLive(job)&&!isInstant(job)&&!isForecast(job))]);}finally{clearInterval(clock);await dispatchPending;await dnsPending;await insightsPending;await closeDatabase();}
+try{await pulse();await Promise.all([consume(isLive),consume(isInstant),consume(isForecast),consume(job=>!isLive(job)&&!isInstant(job)&&!isForecast(job))]);}finally{clearInterval(clock);await dispatchPending;await dnsPending;await insightsPending;await formPending;await closeDatabase();}
