@@ -44,7 +44,7 @@ body[data-game-mode] .social-league-sheet .v2-league-row.is-active {
 }
 body[data-game-mode] #app button.primary:not(:disabled) { background:var(--mode-accent); color:var(--mode-ink); }
 .league-onboarding .secondary { color:var(--lime); border-color:color-mix(in srgb,var(--line),var(--lime) 48%); }
-body:not(.match-page-active):has(#app>main .bar-ticket) #app>main {padding-bottom:var(--app-tabbar-height,56px)!important}
+body:not(.match-page-active):has(#app>main:not(.bar-slip-screen) .bar-ticket) #app>main {padding-bottom:var(--app-tabbar-height,56px)!important}
 html.os-on body[data-game-mode] .os-dots .os-dot::before { width:4px; height:4px; }
 html.os-on body[data-game-mode] .os-dots .os-dot.is-on::before { width:10px; }
 .league-section-title { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0 8px; }
@@ -448,7 +448,16 @@ body[data-game-mode] #app .bar-home-cta:disabled { background:var(--panel); colo
 body[data-game-mode] { transition:--mode-accent 200ms ease; }
 body[data-game-mode] .shell-compact .fanta-mode-btn { width:100%; min-width:0; padding:0; transition:color 200ms,background-color 200ms; }
 body[data-game-mode] .v2-tabbar .v2-tab { transition:color 200ms; }
-body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]) svg { width:25px; height:25px; }
+body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]) svg {
+  box-sizing:border-box;flex:none;width:40px;height:40px;margin-top:-8px;padding:7px;
+  border:2px solid color-mix(in srgb,var(--mode-accent) 70%,var(--line));border-radius:50%;
+  color:var(--mode-accent);background:var(--panel);
+  box-shadow:0 3px 0 color-mix(in srgb,var(--mode-accent) 30%,var(--bg));
+}
+body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]).is-active svg {
+  color:var(--mode-ink);background:var(--mode-accent);border-color:var(--mode-accent);
+  box-shadow:0 3px 0 color-mix(in srgb,var(--mode-accent) 62%,var(--bg));
+}
 body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]) span { font-size:12px; font-weight:700; }
 body[data-game-mode] #app .bar-home-cta { transition:transform 130ms ease-out,background-color 200ms; }
 html.os-on body[data-game-mode] #app main:has(.bar-home-social) { padding-inline:14px!important; }

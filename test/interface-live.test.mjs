@@ -234,7 +234,9 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.doesNotMatch(html,/Il Marcatore|Il Difensore/);
   assert.ok(!html.includes('class="v2-tabbar"'));
   assert.match(html, /La mia schedina/);
-  assert.match(html, /Chiudi la schedina e torna a Oggi/);
+  assert.match(html, /class="bar-slip-top"[\s\S]*?<select id="round-switch">[\s\S]*?<\/header>/);
+  assert.match(html, /data-bar-ticket-exit>Esci/);
+  assert.ok(!html.includes('data-ticket-count'));
   assert.ok(!html.includes('data-slip-scope'));
   vm.runInContext("R().closed=true;page='verdetto';render()", ctx);
   assert.match(html, /Verdetto parziale/);
