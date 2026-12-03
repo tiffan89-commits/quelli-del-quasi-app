@@ -145,7 +145,7 @@ function verdictAward(category,winners,amount,unit,nickname,esc){
   <p class="verdict-award-names">${winners.map(id=>esc(nickname(id))).join(' · ')}</p>
   <strong class="verdict-award-value">${amount} <small>${unit}</small></strong>
   ${strategy}
-  <button type="button" class="secondary" data-verdict-card="${category}" aria-label="Apri la cartolina ${category==='credits'?'dei crediti':'dei punti'}">Apri la cartolina <span aria-hidden="true">↗</span></button>
+  <button type="button" id="verdict-card-${category}" class="secondary" data-verdict-card="${category}" aria-haspopup="dialog" aria-label="Apri la cartolina ${category==='credits'?'dei crediti':'dei punti'}">Apri la cartolina <span aria-hidden="true">↗</span></button>
  </section>`;
 }
 
@@ -155,16 +155,34 @@ function lowestScorers(players){
  if(!scores.some(([,points])=>points>lowest))return null;
  return {points:lowest/100,users:scores.filter(([,points])=>points===lowest).map(([id])=>id)};
 }
-function barLastPlaceCounts(data,rounds){
- const history=data?.history||[],recorded=new Set(history.map(entry=>entry.id)),totals=new Map();
- const add=players=>{
-  for(const uid of lowestScorers(players)?.users||[])totals.set(uid,(totals.get(uid)||0)+1);
- };
- for(const entry of history)add(entry.players||[]);
- for(const round of rounds||[]){
-  if(round.settled&&sourceOf(round)==='seriea'&&!recorded.has(round.id))add(verdictSlips(data,round));
+export function verdictHonours(league,source,competitionKey){
+ const bar=source==='seriea';
+ const data=bar?league.community?.seriea:league.community?.competitions?.[competitionKey];
+ const history=new Map((data?.history||[]).map(entry=>[entry.id,entry]));
+ for(const round of league.rounds||[]){
+  if(!round.settled||sourceOf(round)!==source||!bar&&round.competitionKey!==competitionKey||history.has(round.id))continue;
+  const summaries=new Map(settledPlayers(data,round).map(player=>[player.uid,player]));
+  const players=verdictSlips(data,round).map(player=>summaries.get(player.uid)??player);
+  history.set(round.id,{...round,players});
  }
- return totals;
+ const members=new Map(league.members.map(({uid,name})=>[uid,{uid,name,days:0,correct:0,total:0,perfect:0,almost:[],worst:[]}]));
+ const rounds=[...history.values()].sort((a,b)=>(Date.parse(b.kickoff)||0)-(Date.parse(a.kickoff)||0)||(b.number||0)-(a.number||0));
+ for(const {title,number,players=[]} of rounds){
+  const lastPlaces=new Set(bar?lowestScorers(players)?.users:[]);
+  for(const player of players){
+   const entry=members.get(player.uid);
+   if(!entry)continue;
+   const {correct=0,total=0,points=0}=player;
+   entry.days++;
+   entry.correct+=correct;
+   entry.total+=total;
+   if(player.wrong===0)entry.perfect++;
+   const row={title:title||('Giornata '+(number??'—')),correct,total,points};
+   if(player.wrong===1)entry.almost.push(row);
+   if(lastPlaces.has(player.uid))entry.worst.push(row);
+  }
+ }
+ return [...members.values()];
 }
 
 export function communityView(league,source,esc,fmt,competitionKey,round) {
@@ -174,7 +192,6 @@ export function communityView(league,source,esc,fmt,competitionKey,round) {
   const selected=round??league.rounds?.find(r=>r.id===recap?.round);
   const credits=bar&&recap?creditLeaders(data,selected):null;
   const lowest=bar&&selected?.settled?lowestScorers(verdictSlips(data,selected)):null;
-  const lastPlaces=bar?barLastPlaceCounts(data,league.rounds):new Map();
   const worst=lowest?`<section class="verdict-almost verdict-worst"><h3>${lowest.users.length===1?'Peggiore di giornata':'Peggiori di giornata'}</h3>
    <div class="almost-row almost-row-heading"><strong>${lowest.users.map(id=>esc(name(id))).join(' · ')}</strong><span>${fmt(lowest.points)} ${lowest.points===1?'punto':'punti'}</span></div>
   </section>`:'';
@@ -189,25 +206,14 @@ export function communityView(league,source,esc,fmt,competitionKey,round) {
    <p class="muted">${upset.correct} su ${upset.total} hanno previsto l’esito.${upset.heroes.length===1?` Solo ${esc(name(upset.heroes[0]))} l’aveva vista arrivare.`:''}</p>
   </div></section>`:'';
   const heading=recap?esc(recap.title):waiting?esc(round.title)+' · in corso':'Il primo verdetto arriverà.';
-  const body=recap?`${bar?awards:`<p class="verdict-winner">${recap.winners.map(id=>esc(name(id))).join(' · ')}</p>`}${worst}${almost}${surprise}${bar?'':'<button type="button" class="secondary" data-verdict-card="points">Apri la cartolina ↗</button>'}`:
+  const body=recap?`${bar?awards:`<p class="verdict-winner">${recap.winners.map(id=>esc(name(id))).join(' · ')}</p>`}${worst}${almost}${surprise}${bar?'':'<button type="button" id="verdict-card-points" class="secondary" aria-haspopup="dialog" data-verdict-card="points">Apri la cartolina ↗</button>'}`:
    `<p class="muted">${waiting?'Il verdetto arriva dopo i risultati.':'Serve una giornata conclusa con schedine salvate.'}</p>`;
   return `<section class="verdict-recap">
    <div class="verdict-recap-heading"><h2>${heading}</h2>${recap?`<p class="verdict-participants">${bar?'':fmt(recap.points)+' punti · '}${recap.participants===1?'1 schedina':recap.participants+' schedine a confronto'}</p>`:''}</div>
    <div class="verdict-sheet">
     ${body}
-    <button type="button" class="secondary verdict-honours" data-open-verdict-honours>Albo del Bar <span aria-hidden="true">›</span></button>
+    <button type="button" id="open-verdict-honours" class="secondary verdict-honours" data-open-verdict-honours aria-haspopup="dialog">Albo del Bar <span aria-hidden="true">›</span></button>
    </div>
-   <dialog class="room-preview-dialog verdict-honours-dialog" aria-labelledby="verdict-honours-title" data-verdict-honours>
-    <div class="verdict-honours-heading"><h2 id="verdict-honours-title">Albo del Bar</h2><form method="dialog"><button class="secondary" aria-label="Chiudi l’albo">×</button></form></div>
-    <div class="honours-grid">${(data?.honours||[]).map(p=>{
-     const last=lastPlaces.get(p.uid);
-     return `<div class="honour"><strong>${esc(name(p.uid))}</strong><span>${p.total ? Math.round(p.correct/p.total*100) : 0}% esiti corretti · ${p.days} giornate</span><div class="risk-history">
-       ${p.perfect?`<span>✦ ${p.perfect} schedine perfette</span>`:''}
-       ${p.almost?`<span class="honour-almost"><b aria-hidden="true">↑</b> ${p.almost} ${p.almost===1?'volta':'volte'} “quasi”</span>`:''}
-       ${last?`<span class="honour-worst"><b aria-hidden="true">↓</b> ${last} ${last===1?'volta peggiore':'volte peggiore'}</span>`:''}
-     </div></div>`;
-    }).join('')||'<p class="muted">I riconoscimenti si basano sui risultati delle giornate concluse.</p>'}</div>
-   </dialog>
   </section>`;
 }
 export function createVerdictCard(league,source,competitionKey,selected,roundId,{embedded=false,category='points'}={}){

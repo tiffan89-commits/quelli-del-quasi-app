@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 import {defaultSlipRound,selectableSlipRounds,selectablePublicSlipRounds} from '../public/src/slip-state.mjs';
 import {createFantaSlips} from '../public/src/fanta/schedine.mjs';
-import {communityView,createVerdictCard,verdictView} from '../public/src/community.mjs';
+import {communityView,createVerdictCard,verdictHonours,verdictView} from '../public/src/community.mjs';
+import {verdictHonoursList,verdictHonourHistory} from '../public/src/verdict-sheets.mjs';
 import {barSlipsView} from '../public/src/bar-slips.mjs';
 import {verdictStandings,trackVerdictMovement} from '../public/src/verdict-standings.mjs';
 const now=Date.parse('2026-11-03T14:00Z'),odds={1:2,X:3,2:4};
@@ -137,21 +138,34 @@ test('partial verdict uses accepted odds, skips voided picks, preserves changes 
 });
 
 test('verdict shows tied last places and counts them in the Bar honours with distinct arrows',()=>{
- const players=(...points)=>points.map((value,i)=>({uid:['a','b','c'][i],points:value,correct:1,total:2,wrong:1,picks:{m10:'1'}}));
- const archived=[{id:past.id,title:past.title,players:players(2,2,8)},
-  {id:'older',players:players(0,8,7)},{id:'all-tied',players:players(1,1,1)},{id:'single',players:players(0)}];
- const recent={...past,id:'recent',publicSlips:players(9,1,6).map(p=>({...p,pointsSettled:true}))};
- const league={members:[{uid:'a',name:'Anna'},{uid:'b',name:'Bruno'},{uid:'c',name:'Carla'}],
+ const players=(...points)=>points.map((value,i)=>({uid:['a','b','c'][i],points:value,correct:8,total:10,wrong:2,picks:{m10:'1'}}));
+ const day10=players(2,2,8);
+ Object.assign(day10[0],{correct:9,wrong:1});
+ const archived=[{id:'older',title:'Giornata 9',kickoff:'2026-10-25T14:00Z',players:players(0,8,7)},
+  {id:past.id,title:past.title,kickoff:past.kickoff,players:day10},
+  {id:'all-tied',players:players(1,1,1)},{id:'single',players:players(0)}];
+ const recent={...past,id:'recent',title:'Giornata 11',kickoff:'2026-11-06T14:00Z',publicSlips:players(9,1,6).map(p=>({...p,pointsSettled:true}))};
+ const league={members:[{uid:'a',name:'Anna'},{uid:'b',name:'Bruno'},{uid:'c',name:'Carla'},{uid:'d',name:'Diego'}],
   rounds:[past,recent],community:{seriea:{history:archived,honours:[{uid:'a',almost:1},{uid:'b'},{uid:'c'}]}}};
  const page=round=>parseHTML(communityView(league,'seriea',String,String,null,round)).document;
  const historical=page(past);
  assert.match(historical.querySelector('.verdict-worst').textContent,/Peggiori di giornata\s+Anna · Bruno\s*2 punti/);
  assert.equal(page(recent).querySelector('.verdict-worst strong').textContent,'Bruno');
- const honours=[...historical.querySelectorAll('.honour')];
- assert.match(honours[0].querySelector('.honour-worst').textContent,/↓ 2 volte peggiore/);
- assert.match(honours[0].querySelector('.honour-almost').textContent,/↑ 1 volta “quasi”/);
- assert.match(honours[1].querySelector('.honour-worst').textContent,/↓ 2 volte peggiore/);
- assert.equal(honours[2].querySelector('.honour-worst'),null);
+ const entries=verdictHonours(league,'seriea');
+ const honours=[...parseHTML(verdictHonoursList(entries)).document.querySelectorAll('.verdict-honour')];
+ assert.match(honours[0].querySelector('button.honour-worst').textContent,/↓ 2 volte peggiore/);
+ assert.match(honours[0].querySelector('button.honour-almost').textContent,/↑ 1 volta quasi/);
+ assert.match(honours[1].querySelector('button.honour-worst').textContent,/↓ 2 volte peggiore/);
+ for(const entry of honours.slice(2)){
+  assert.equal(entry.querySelector('button'),null);
+  assert.deepEqual([...entry.querySelectorAll('.honour-zero')].map(e=>e.textContent),['0 volte quasi','0 volte peggiore']);
+ }
+ const [anna,bruno]=entries;
+ assert.deepEqual(anna.almost,[{title:'Giornata 10',correct:9,total:10,points:2}]);
+ assert.deepEqual(anna.worst.map(r=>r.title),['Giornata 10','Giornata 9']);
+ const history=parseHTML(verdictHonourHistory(bruno,'worst')).document;
+ assert.deepEqual([...history.querySelectorAll('tbody tr')].map(row=>[...row.children].map(cell=>cell.textContent)),
+  [['Giornata 11','1/1','1'],['Giornata 10','8/10','2']]);
  const tied=page({...past,id:'all-tied'});
  assert.equal(tied.querySelector('.verdict-worst'),null);
 });

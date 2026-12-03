@@ -21,7 +21,7 @@ export function topBar({mode,league}){
 
 export function tabBar(active,{hasTrades=false}={}) {
   return `<nav class="v2-tabbar" aria-label="Navigazione Fanta">${FANTA_TABS.map(([id, label]) =>
-    `<button type="button" class="v2-tab${id === active ? ' is-active' : ''}" data-tab="${id}"${id === active ? ' aria-current="page"' : ''}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg><span>${label}</span>${id==='lega'?'<b class="league-unread" data-chat-badge hidden></b>'+(hasTrades?'<b class="league-unread trade-tab-badge" data-trade-badge hidden></b>':''):''}
+    `<button type="button" class="v2-tab${id === 'oggi' ? ' v2-home-tab' : ''}${id === active ? ' is-active' : ''}" data-tab="${id}"${id === active ? ' aria-current="page"' : ''}${id==='oggi'?' aria-label="Oggi"':''}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${id==='oggi'?'':`<span>${label}</span>`}${id==='lega'?'<b class="league-unread" data-chat-badge hidden></b>'+(hasTrades?'<b class="league-unread trade-tab-badge" data-trade-badge hidden></b>':''):''}
     </button>`).join('')}</nav>`;
 }
