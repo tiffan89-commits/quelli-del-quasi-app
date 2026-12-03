@@ -297,10 +297,11 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.doesNotMatch(html, /Le leghe di cui fai parte|Associa Chrome/);
   assert.doesNotMatch(html, /chat-context-button|id="switch"/);
   vm.runInContext("page='classifiche';rankingScope='seriea';render()", ctx);
-  assert.match(html,/data-ranking-metric="points"/);assert.doesNotMatch(html,/Vittorie casa|classification-tabs|data-bar-ticket-pane/);
+  assert.match(html,/class="classification-tabs ranking-metric"/);assert.match(html,/data-ranking-metric="points"/);assert.doesNotMatch(html,/Vittorie casa|data-bar-ticket-pane/);
   vm.runInContext("page='schedina';barTicketPane='campionato';sourceScope='seriea';render()",ctx);
   assert.match(html,/Classifica del campionato/);assert.doesNotMatch(html,/Vittorie casa|Vittorie fuori|differenza reti|Ultimo aggiornamento/);assert.match(html,/serie-table-card/);
-  assert.match(html,/data-bar-ticket-pane="campionato" aria-pressed="true"/);
+  assert.match(html,/data-bar-ticket-pane="campionato" aria-pressed="true"[^>]*>Classifica/);
+  assert.match(html,/data-bar-ticket-return>Torna alla schedina/);
   vm.runInContext("page='schedina';barTicketPane='schedina';rankingScope='league';render()", ctx);
   assert.doesNotMatch(html, /data-source="fantacalcio"/);
   vm.runInContext(

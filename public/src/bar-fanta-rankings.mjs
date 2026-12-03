@@ -10,7 +10,7 @@ export function playerRanking(l,source,tab,user,esc,fmt,competition=null){
  const fantasy=source==='fantacalcio',group=fantasyGroup(l,competition)||{members:[],bookmakerCompetitions:0},book=!fantasy||group.bookmakerCompetitions>0;
  const totals=m=>fantasy?group.members.find(t=>t.uid===m.uid)||{points:0,credits:0,committed:0}:{points:m.points||0,credits:m.credits||0,committed:m.committedCredits||0};
  const metric=m=>totals(m)[book?tab:'points']||0,members=[...l.members].sort((a,b)=>metric(b)-metric(a)||String(a.username||a.name).localeCompare(String(b.username||b.name),'it'));
- const modes=book?'<div class="ranking-metric" data-os-header role="group" aria-label="Ordina classifica">'+[['points','Punti'],['credits','Crediti']].map(([id,label])=>'<button type="button" data-ranking-metric="'+id+'" aria-pressed="'+(id===tab)+'">'+label+'</button>').join('')+'</div>':'';
+ const modes=book?'<div class="classification-tabs ranking-metric" data-os-header role="group" aria-label="Ordina classifica">'+[['points','Punti'],['credits','Crediti']].map(([id,label])=>'<button type="button" data-ranking-metric="'+id+'" aria-pressed="'+(id===tab)+'">'+label+'</button>').join('')+'</div>':'';
  const rows=members.map(m=>{
   const t=totals(m),isMe=m.uid===user.id,credits=tab==='credits'&&book;
   const balance=`<p class="rank-balance">${fmt(t.credits)} disponibili · ${fmt(t.committed)} impegnati</p>`;

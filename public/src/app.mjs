@@ -137,7 +137,7 @@ let rankingScope = "league",
   activeMatchId = null;
 let barTicketConfirmed=false,barTicketExitPending=false;
 let barTicketPane='schedina',barTicketScroll=0;
-const BAR_TICKET_PANES=[['schedina','Schedina'],['campionato','Campionato'],['calendario','Calendario']];
+const BAR_TICKET_PANES=[['schedina','Schedina'],['campionato','Classifica'],['calendario','Calendario']];
 let releaseVerdictCard,verdictMovement;
 let authMode = initialPublicMode&&initialPublicMode!=='demo'?initialPublicMode:v2Invite ? "register" : "login",
   authMessage = "",
@@ -696,12 +696,16 @@ function barTicketPage(l, r, m) {
   </div>`;
   if(!personal){
     const content=barTicketPane==='campionato'?serieATable():`<div class="fanta-calendar-scroll bar-seriea-calendar">${serieACalendar(state.calendar,barCalendar)}</div>`;
-    return header+`<section class="bar-ticket-reference" data-bar-ticket-reference>${content}</section>
-    <div class="ticket-actions ticket-actions-reference">${ticketExitButton()}</div>`;
+    return header+`<div class="bar-slip-stage"><div class="bar-slip-panel">
+      <section class="bar-ticket-reference" data-bar-ticket-reference>${content}</section>
+      <div class="ticket-actions ticket-actions-reference">${ticketExitButton()}
+       <button class="secondary ticket-return" type="button" data-bar-ticket-return>Torna alla schedina</button>
+      </div>
+    </div></div>`;
   }
-  return header+renderSlipV2({round:r,picks,stake,credits:m.credits,openMatch:activeMarketId,esc,fmt,date,
+  return header+'<div class="bar-slip-stage"><div class="bar-slip-panel">'+renderSlipV2({round:r,picks,stake,credits:m.credits,openMatch:activeMarketId,esc,fmt,date,
     barTicket:true,standalone:true,
-    conflictNotice:draftConflict?'<div class="notice"><b>La schedina è stata aggiornata da un altro dispositivo.</b><p>Puoi tenere la versione salvata oppure recuperare la bozza locale e rivederla.</p><button class="secondary" id="keep-server">Tieni quella salvata</button> <button class="secondary" id="recover-draft">Recupera la bozza</button></div>':''})+(r?'':'<div class="ticket-actions ticket-actions-empty">'+ticketExitButton()+'</div>');
+    conflictNotice:draftConflict?'<div class="notice"><b>La schedina è stata aggiornata da un altro dispositivo.</b><p>Puoi tenere la versione salvata oppure recuperare la bozza locale e rivederla.</p><button class="secondary" id="keep-server">Tieni quella salvata</button> <button class="secondary" id="recover-draft">Recupera la bozza</button></div>':''})+(r?'':'<div class="ticket-actions ticket-actions-empty">'+ticketExitButton()+'</div>')+'</div></div>';
 }
 function barVerdictPage(l,r) {
   return verdictView({league:l,source:sourceScope,competitionKey:competitionScope,round:r,rounds:r?availableRounds():[],
@@ -731,6 +735,7 @@ function checkLeagueAccess(){
 }
 function render() {
   closeStyledSelect();
+  refreshBarTicket=null;
   trackAuctionBadges(accountAction?null:state.user,state.leagues);
   if(!state.user||accountAction)document.getElementById('app-header')?.remove();
   if(state.user&&!accountAction){markSession(true);hideLanding();publicUi?.destroy();publicUi=null;document.body.classList.remove('public-area');}
@@ -1313,14 +1318,17 @@ function matchStatus(m) {
   return m.kickoff ? date(m.kickoff) : "Orario da definire";
 }
 let quasiPane='mine';
-function setQuasiPane(pane){if(pane===quasiPane)return;quasiPane=pane;render();}
+function setQuasiPane(pane,direction=0){
+ if(pane===quasiPane)return;
+ switchBarPane('.bar-quasi-page',direction,()=>{quasiPane=pane;render();});
+}
 function quasiPage(league){
  return `<div class="classification-tabs" data-os-header role="group" aria-label="Quasi">${[['mine','Obiettivi e premi'],['league','I Quasi della lega']].map(([id,name])=>`<button type="button" data-quasi-pane="${id}" aria-pressed="${id===quasiPane}">${name}</button>`).join('')}</div>
  <div class="bar-quasi-page" data-os-content data-os-flow>${quasiPane==='mine'?nicknameNotice(state.user)+'<div id="league-objectives">'+achievementBoard(league,esc,'seriea',null,{calendar:state.calendar})+'</div>'+rewardsView(state.user):rosterView(league,state.user.id)}</div>`;
 }
-function setBarRanking(metric){
+function setBarRanking(metric,direction=0){
  if(!['points','credits'].includes(metric)||tab===metric)return;
- tab=metric;render();
+ switchBarPane('.bar-rankings',direction,()=>{tab=metric;render();});
 }
 function ranking(l){return playerRanking(l,'seriea',tab,state.user,esc,fmt);}
 function adminBudget() { return ""; }
@@ -1506,26 +1514,52 @@ function bindBarTicketPanes(main){
   const list=main.querySelector('.ticket-matches');
   if(list)list.scrollTop=barTicketScroll;
   if(barTicketPane==='calendario')bindBarCalendar();
-  const selectPane=(next,focus=false)=>{
+  const selectPane=(next,{focus=false,direction=0}={})=>{
     if(!next||next===barTicketPane||busy)return;
     if(list)barTicketScroll=list.scrollTop;
-    barTicketPane=next;
-    writeAppRoute({mode:'bar',page:'schedina',section:ticketSection(),league:L()?.id,round:selectedRoundId},{replace:true});
-    render();
+    switchBarPane('.bar-slip-panel',direction,()=>{
+      barTicketPane=next;
+      writeAppRoute({mode:'bar',page:'schedina',section:ticketSection(),league:L()?.id,round:selectedRoundId},{replace:true});
+      render();
+    });
     if(focus)$('[data-bar-ticket-pane="'+next+'"]')?.focus({preventScroll:true});
   };
   main.addEventListener('click',event=>{
     if(event.target.closest('[data-bar-ticket-exit]')){void requestBarTicketExit();return;}
+    if(event.target.closest('[data-bar-ticket-return]')){selectPane('schedina',{focus:true});return;}
     const button=event.target.closest('[data-bar-ticket-pane]');
-    if(button)selectPane(button.dataset.barTicketPane,true);
+    if(button)selectPane(button.dataset.barTicketPane,{focus:true});
   });
-  const step=direction=>selectPane(BAR_TICKET_PANES[BAR_TICKET_PANES.findIndex(([id])=>id===barTicketPane)+direction]?.[0]);
+  const step=direction=>selectPane(BAR_TICKET_PANES[BAR_TICKET_PANES.findIndex(([id])=>id===barTicketPane)+direction]?.[0],{direction});
   const canSwipe=event=>!event.target.closest('dialog,[data-os-header],.ticket-actions');
   bindSwipeBack(main,()=>step(1),'left',canSwipe);
   bindSwipeBack(main,()=>step(-1),'right',canSwipe);
 }
+function switchBarPane(selector,direction,change){
+  const outgoing=direction?$(selector):null;
+  if(!outgoing?.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches){change();return;}
+  const {left,top,width,height}=outgoing.getBoundingClientRect();
+  const tracks=[outgoing,...outgoing.querySelectorAll('.ticket-matches,.bar-ticket-reference,.bar-seriea-calendar')];
+  const positions=tracks.map(track=>track.scrollTop);
+  change();
+  const incoming=$(selector);
+  if(!incoming||incoming===outgoing||!width||!height)return;
+  const frame=document.createElement('div');
+  frame.className='bar-swipe-outgoing';
+  frame.inert=true;
+  frame.setAttribute('aria-hidden','true');
+  Object.assign(frame.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+  incoming.parentElement.append(frame);
+  frame.append(outgoing);
+  tracks.forEach((track,index)=>{track.scrollTop=positions[index];});
+  const timing={duration:190,easing:'ease-out'};
+  const translate=amount=>'translateX('+amount+'%)';
+  incoming.animate([{transform:translate(direction*100)},{transform:translate(0)}],timing);
+  outgoing.animate([{transform:translate(0)},{transform:translate(-direction*100)}],timing)
+    .finished.then(()=>frame.remove(),()=>frame.remove());
+}
 function paintBarCalendar() {
-  const track=$('.bar-seriea-calendar');
+  const track=$('.bar-slip-stage>.bar-slip-panel .bar-seriea-calendar');
   if(track)patchRegion(track.firstElementChild,serieACalendar(state.calendar,barCalendar));
 }
 function bindBarCalendar() {
@@ -1769,12 +1803,12 @@ function bind(l, r) {
   document.querySelectorAll('[data-ranking-metric]').forEach(b=>b.onclick=()=>setBarRanking(b.dataset.rankingMetric));
   if(page==='classifiche'){
    const main=$('#app main');
-   if(main){bindSwipeBack(main,()=>setBarRanking('credits'),'left');bindSwipeBack(main,()=>setBarRanking('points'),'right');}
+   if(main){bindSwipeBack(main,()=>setBarRanking('credits',1),'left');bindSwipeBack(main,()=>setBarRanking('points',-1),'right');}
   }
   if(page==='quasi'){
    document.querySelectorAll('[data-quasi-pane]').forEach(button=>button.onclick=()=>setQuasiPane(button.dataset.quasiPane));
    const main=$('#app main');
-   if(main){bindSwipeBack(main,()=>setQuasiPane(quasiPane==='mine'?'league':'mine'),'left');bindSwipeBack(main,()=>setQuasiPane(quasiPane==='mine'?'league':'mine'),'right');}
+   if(main){bindSwipeBack(main,()=>setQuasiPane('league',1),'left');bindSwipeBack(main,()=>setQuasiPane('mine',-1),'right');}
   }
   if($('#ranking-metric'))$('#ranking-metric').onchange=e=>{tab=e.target.value;render();};
   document
@@ -1902,7 +1936,7 @@ function serieATable() {
   const t = state.standings;
   if (!t) return '<div class="serie-standings"><p class="card">Classifica in aggiornamento.</p></div>';
   const columns=["#","Squadra","Pt","PG","V","N","P","GF","GS","DR"];
-  const rows=t.rows.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"><td>${i+1}</td><td>${teamLabel(x.name,{fantasy:false})}</td><td><b class="green">${x.points}</b></td>${["played","won","drawn","lost","gf","gs","dr"].map(k=>`<td>${x[k]}</td>`).join('')}</tr>`).join('');
+  const rows=t.rows.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"><td>${i+1}</td><th scope="row">${teamLabel(x.name,{fantasy:false})}</th><td><b class="green">${x.points}</b></td>${["played","won","drawn","lost","gf","gs","dr"].map(k=>`<td>${x[k]}</td>`).join('')}</tr>`).join('');
   return `<div class="serie-standings"><h2 class="sr-only">Classifica del campionato</h2><div class="serie-table-card"><table class="serie-table"><thead><tr>${columns.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // Verdicts for the whole table arrive in one light request shared by both sides of every tile.
@@ -2517,7 +2551,7 @@ function applyLive(data){
   }
   if(page==='schedina'&&barTicketPane==='calendario')paintBarCalendar();
   if(page==='schedina'&&barTicketPane==='campionato'&&data.standings){
-    patchRegion($('[data-bar-ticket-reference]')?.firstElementChild,serieATable());
+    patchRegion($('.bar-slip-stage>.bar-slip-panel [data-bar-ticket-reference]')?.firstElementChild,serieATable());
   }
   const dialog=$('#match-page-root');if(dialog?.open){
     const m=matches.find(m=>m.id===dialog.dataset.match);if(m){

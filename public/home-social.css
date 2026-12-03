@@ -32,11 +32,11 @@ body[data-game-mode] #app-header>.shell-compact>.fanta-mode {
 body[data-game-mode] .shell-compact .fanta-mode-btn { min-height:44px!important; height:auto!important; padding:0 12px; border:0; background:transparent; color:var(--muted); border-radius:999px; }
 body[data-game-mode] .shell-compact .fanta-mode-btn.is-active { background:var(--mode-accent); color:var(--mode-ink); }
 body[data-game-mode] .v2-tabbar .v2-tab.is-active { color:var(--mode-accent)!important; }
-body[data-game-mode] .v2-tabbar .v2-tab { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2px; min-height:44px; padding:0!important; }
+body[data-game-mode] .v2-tabbar .v2-tab { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; min-height:44px; overflow:visible; line-height:1.15; padding:0 0 2px!important; }
 body[data-game-mode] .v2-tabbar {
-  position:fixed; bottom:0; z-index:25; min-height:56px;
-  height:calc(52px + max(4px,env(safe-area-inset-bottom)))!important;
-  padding:3px 5px max(4px,env(safe-area-inset-bottom))!important;
+  position:fixed; bottom:0; z-index:25; min-height:70px;
+  height:calc(66px + max(4px,env(safe-area-inset-bottom)))!important;
+  padding:6px 5px max(4px,env(safe-area-inset-bottom))!important;
 }
 body[data-game-mode] #app button.primary:not(:disabled),
 body[data-game-mode] .social-league-sheet .v2-league-row.is-active {
@@ -248,6 +248,7 @@ html.os-on body #app>main.os-split .president-reminder-scroll { overflow-y:auto;
 .settings-legal p { margin-bottom:4px; }
 .settings-legal .analytics-footer { display:flex; position:static; margin:0; text-align:left; justify-content:flex-start; gap:4px 14px; }
 .classification-tabs { display:flex; gap:4px; margin:0 14px 8px; padding:3px; background:var(--panel); border-radius:999px; }
+.classification-tabs.ranking-metric { max-width:none; }
 .classification-tabs button { flex:1; min-height:44px; border:0; border-radius:999px; background:transparent; color:var(--white); }
 .classification-tabs button[aria-pressed=true] { background:var(--mode-accent); color:var(--mode-ink); }
 .bar-home-calendar{
@@ -449,7 +450,7 @@ body[data-game-mode] { transition:--mode-accent 200ms ease; }
 body[data-game-mode] .shell-compact .fanta-mode-btn { width:100%; min-width:0; padding:0; transition:color 200ms,background-color 200ms; }
 body[data-game-mode] .v2-tabbar .v2-tab { transition:color 200ms; }
 body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]) svg {
-  box-sizing:border-box;flex:none;width:40px;height:40px;margin-top:-8px;padding:7px;
+  box-sizing:border-box;flex:none;width:40px;height:40px;padding:7px;
   border:2px solid color-mix(in srgb,var(--mode-accent) 70%,var(--line));border-radius:50%;
   color:var(--mode-accent);background:var(--panel);
   box-shadow:0 3px 0 color-mix(in srgb,var(--mode-accent) 30%,var(--bg));
@@ -493,7 +494,6 @@ html.os-on body[data-game-mode] #app main:has(.bar-home-social) { padding-inline
 .home-story-votes li { padding-block:3px; }
 .home-story-players li>b { white-space:nowrap; }
 html.os-on body #app>main.os-split :is(.bar-quasi-page,.serie-standings,.bar-rankings)[data-os-content] { columns:auto; overflow-y:auto; padding-inline:14px!important; }
-body[data-game-mode="bar"] #app main .ranking-metric { width:min(100% - 28px,410px); margin:0 auto 8px!important; }
 @media(prefers-reduced-motion:reduce){
  body[data-game-mode],body[data-game-mode] .shell-compact .fanta-mode-btn,body[data-game-mode] .v2-tabbar .v2-tab,body[data-game-mode] #app .bar-home-cta { transition:none; }
 }
