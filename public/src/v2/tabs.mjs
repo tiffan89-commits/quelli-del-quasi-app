@@ -19,9 +19,10 @@ export function routeForTab(tab){return {page:({oggi:'lega',verdetto:'verdetto',
 export function renderTabBar(active, { hasFanta = true, verdictLabel = 'Verdetto' } = {}) {
   return '<nav class="v2-tabbar" aria-label="Navigazione principale">' +
     TABS.filter(t => t.id!=='profilo'&&(hasFanta || t.id !== 'fanta')).map(t =>
-      '<button type="button" class="v2-tab' + (t.id === active ? ' is-active' : '') + '" data-v2-tab="' + t.id + '"' +
-      (t.id === active ? ' aria-current="page"' : '') + '>' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg><span>' +(t.id==='verdetto'?verdictLabel:t.label)+ '</span>'+(t.id==='legainfo'?'<b class="league-unread" data-chat-badge hidden></b>':'')+'</button>'
+      '<button type="button" class="v2-tab' + (t.id === 'oggi' ? ' v2-home-tab' : '') + (t.id === active ? ' is-active' : '') + '" data-v2-tab="' + t.id + '"' +
+      (t.id === active ? ' aria-current="page"' : '') + (t.id==='oggi'?' aria-label="Oggi"':'') + '>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg>' +
+      (t.id==='oggi'?'':'<span>'+(t.id==='verdetto'?verdictLabel:t.label)+'</span>')+(t.id==='legainfo'?'<b class="league-unread" data-chat-badge hidden></b>':'')+'</button>'
     ).join('') + '</nav>';
 }
 

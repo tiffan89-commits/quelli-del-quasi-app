@@ -68,13 +68,13 @@ export function closeMatchPage({back=true}={}){
  if(back&&globalThis.history?.state?.qdqMatchPage){skipPop=true;globalThis.history.back();}
  else if(!back&&globalThis.history?.state?.qdqMatchPage){const {qdqMatchPage,...state}=history.state;history.replaceState(state,'',location.href);}
 }
-export function openMatchPage({onClose,document:doc=globalThis.document,kind='match',label='Dettaglio della partita',swipeBack=false,trigger}={}){
+export function openMatchPage({onClose,document:doc=globalThis.document,label='Dettaglio della partita',swipeBack=false,trigger}={}){
  if(active)closeMatchPage({back:false});
  const root=doc.createElement('main');
- root.id='match-page-root';root.className='match-page'+(kind==='postcard'?' verdict-page':'');root.setAttribute('aria-label',label);
+ root.id='match-page-root';root.className='match-page';root.setAttribute('aria-label',label);
  root.close=()=>closeMatchPage();
  root.tabIndex=-1;root.open=true;
- if(kind==='match')bindPullDown(root,root.close);
+ bindPullDown(root,root.close);
  if(swipeBack){
   root.classList.add('match-swipe-back');
   bindSwipeBack(root,root.close,swipeBack===true?'right':swipeBack);

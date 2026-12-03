@@ -98,7 +98,8 @@ import {
   saveDraft,
   cleanPicks,
 } from "./slip-state.mjs";
-import { bindVerdictCard, verdictView, verdictRanking, createVerdictCard } from "./community.mjs";
+import { bindVerdictCard, verdictView, verdictRanking } from "./community.mjs";
+import {openVerdictHonours,openVerdictPostcard} from './verdict-sheets.mjs';
 import { chatView, bindChat, stopChat, refreshChat } from "./chat.mjs";
 import {
   requestChatConsent,
@@ -1773,7 +1774,7 @@ function bind(l, r) {
   releaseVerdictCard=null;
   if(verdictContent){
     releaseVerdictCard=bindVerdictCard(verdictContent,flipped=>{verdictFlipped=flipped;});
-    $('[data-open-verdict-honours]').onclick=()=>$('[data-verdict-honours]').showModal();
+    $('[data-open-verdict-honours]').onclick=event=>openVerdictHonours(event.currentTarget,l,sourceScope,competitionScope);
     verdictContent.addEventListener('click',event=>{
       const button=event.target.closest('[data-verdict-slip]');
       if(button)openVerdictSlip(button,l,r);
@@ -2214,24 +2215,7 @@ function bindNew(l, r) {
       render();
     };
   document.querySelectorAll('[data-verdict-card]').forEach(button=>{
-    button.onclick = () => {
-      const category=button.dataset.verdictCard;
-      const d=openMatchPage({kind:'postcard',label:'Cartolina del Bar',swipeBack:'both'});
-      const fit=()=>{
-        const nav=document.querySelector('.v2-tabbar')?.getBoundingClientRect();
-        const bottom=nav?.top>window.innerHeight/2?nav.top:window.innerHeight;
-        d.style.setProperty('--postcard-height',Math.floor(bottom-d.getBoundingClientRect().top)+'px');
-      };
-      const show=uid=>{
-        d.innerHTML='<div class="verdict-page-toolbar">'+backButton('id="close-modal"','Torna al verdetto')+'</div>'+createVerdictCard(l,sourceScope,competitionScope,uid,r?.id,{category});
-        d.querySelector('#close-modal').onclick=()=>d.close();
-        d.querySelectorAll('[data-verdict-player]').forEach(b=>b.onclick=()=>show(b.dataset.verdictPlayer));
-        fit();
-      };
-      window.addEventListener('resize',fit);
-      d.addEventListener('close',()=>window.removeEventListener('resize',fit),{once:true});
-      show();
-    };
+    button.onclick=()=>openVerdictPostcard(button,l,sourceScope,competitionScope,r?.id);
   });
   bindChoices(r);
   if ($("#stake"))

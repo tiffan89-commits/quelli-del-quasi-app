@@ -449,25 +449,28 @@ body[data-game-mode] #app .bar-home-cta:disabled { background:var(--panel); colo
 body[data-game-mode] { transition:--mode-accent 200ms ease; }
 body[data-game-mode] .shell-compact .fanta-mode-btn { width:100%; min-width:0; padding:0; transition:color 200ms,background-color 200ms; }
 body[data-game-mode] .v2-tabbar .v2-tab { transition:color 200ms; }
+body[data-game-mode] .v2-tabbar:is([aria-label="Navigazione principale"],[aria-label="Navigazione Fanta"]) {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;
+}
 @media(max-width:1023px) {
-  body[data-game-mode] .v2-tabbar:is([aria-label="Navigazione principale"],[aria-label="Navigazione Fanta"]) {
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;
-  }
   body[data-game-mode] .v2-tabbar .v2-tab>span {
     display:block;width:100%;text-align:center;line-height:1.15;
   }
 }
-body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]) svg {
-  box-sizing:border-box;flex:none;width:40px;height:40px;padding:7px;
+body[data-game-mode] .v2-tabbar .v2-home-tab { justify-content:center;padding:0!important; }
+body[data-game-mode] .v2-tabbar .v2-home-tab svg {
+  box-sizing:border-box;flex:none;width:52px;height:52px;padding:10px;
   border:2px solid color-mix(in srgb,var(--mode-accent) 70%,var(--line));border-radius:50%;
   color:var(--mode-accent);background:var(--panel);
   box-shadow:0 3px 0 color-mix(in srgb,var(--mode-accent) 30%,var(--bg));
 }
-body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]).is-active svg {
+body[data-game-mode] .v2-tabbar .v2-home-tab.is-active svg {
   color:var(--mode-ink);background:var(--mode-accent);border-color:var(--mode-accent);
   box-shadow:0 3px 0 color-mix(in srgb,var(--mode-accent) 62%,var(--bg));
 }
-body[data-game-mode] .v2-tabbar :is([data-tab="oggi"],[data-v2-tab="oggi"]) span { font-size:12px; font-weight:700; }
+@media(min-width:1024px) {
+  body[data-game-mode] .v2-tabbar .v2-home-tab svg { width:42px;height:42px;padding:8px; }
+}
 body[data-game-mode] #app .bar-home-cta { transition:transform 130ms ease-out,background-color 200ms; }
 html.os-on body[data-game-mode] #app main:has(.bar-home-social) { padding-inline:14px!important; }
 .bar-home-hero:has(.bar-home-room)::after {
