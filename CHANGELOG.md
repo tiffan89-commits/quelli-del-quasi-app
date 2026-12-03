@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.54.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.53.1...v0.54.0) (2026-12-03)
+
+
+### Features
+
+* aggiungi esiti casuali alla schedina del Bar ([2c46886](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/2c468861640031e7f31e4b96f719696db4d8907a))
+
 ## [0.53.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.53.0...v0.53.1) (2026-12-03)
 
 
