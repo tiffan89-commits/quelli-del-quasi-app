@@ -3,11 +3,49 @@ import {fixtureDb} from './fanta/helpers.mjs';import {saveBarSlip} from '../lib/
 import {emptyState} from '../lib/db.mjs';import {newLeague,session} from '../lib/game.mjs';
 import {identifySlipSave} from '../public/src/save-guard.mjs';import {sqlFantaStore} from '../fanta/store.mjs';import {createFantaApi} from '../fanta/api.mjs';
 import {applySlipReceipt} from '../public/src/slip-receipt.mjs';
+import {liveSnapshot} from '../lib/live-snapshot.mjs';
+import {communityFor} from '../lib/community.mjs';
 test('slip retry keys are stable for identical drafts and differ across users or changes',()=>{
  const input={league:'l',round:'r',picks:{b:'X',a:'1'},stake:10,baseSavedAt:null};let n=0;
  const options={user:'u',makeId:()=>String(++n).padStart(20,'0'),now:1};
  const first=identifySlipSave(input,options);assert.equal(identifySlipSave({...input,picks:{a:'1',b:'X'}},options).requestId,first.requestId);
  assert.notEqual(identifySlipSave({...input,stake:11},options).requestId,first.requestId);assert.notEqual(identifySlipSave(input,{...options,user:'other'}).requestId,first.requestId);
+ assert.notEqual(identifySlipSave({...input,pickOrigin:'random'},options).requestId,identifySlipSave({...input,pickOrigin:'manual'},options).requestId);
+});
+test('Serie A saves and republishes pick origin from round 14 without repricing retries or attributing historical tickets',async()=>{
+ const f=await fixtureDb();
+ try{
+  const s=emptyState(),u={id:'u1',name:'Quasi',demo:true,emailVerified:true};
+  s.users.push(u);
+  const l=newLeague(s,u,'Esiti casuali',true),token=session(s,u.id);
+  const round=(number)=>({id:'day-'+number,league:l.id,season:2026,number,title:'Giornata '+number,
+   kickoff:'2099-01-01T15:00Z',rules:l.rules,slips:[],matches:[{id:'m'+number,home:'Milan',away:'Inter',status:'NS',odds:{1:2,X:3,2:4,X2:1.55}}]});
+  const current=round(14),older=round(13);
+  s.rounds.push(older,current);
+  await f.db.query('UPDATE fanta_state SET payload=$1 WHERE id=1',[JSON.stringify(s)]);
+  const save=(r,body)=>saveBarSlip(token,{league:l.id,round:r.id,stake:10,...body},{connect:f.connect,sportsStorage:'snapshot'});
+  const legacy=await save(older,{picks:{m13:'1'},pickOrigin:'manual'});
+  assert.equal(legacy.receipt.slip.pickOrigin,undefined);
+  const input={picks:{m14:'2'},pickOrigin:'random',baseSavedAt:null,requestId:'chance_initial_0001'};
+  const chance=await save(current,input);
+  assert.equal(chance.receipt.slip.pickOrigin,'random');
+  assert.equal(chance.receipt.member.credits,480);
+  assert.ok((await save(current,input)).replayed);
+  const edit={...input,pickOrigin:'manual',baseSavedAt:chance.receipt.slip.savedAt,requestId:'chance_manually_0001'};
+  const brain=await save(current,edit);
+  assert.equal(brain.receipt.slip.pickOrigin,'manual');
+  assert.equal(brain.receipt.ledger.length,0);
+  assert.equal(brain.receipt.member.credits,480);
+  assert.ok((await save(current,edit)).replayed);
+  await assert.rejects(save(current,{...edit,pickOrigin:'maybe'}),/Modalità dei pronostici non valida/);
+  const persisted=(await f.db.query('SELECT payload FROM fanta_state WHERE id=1')).rows[0].payload;
+  assert.deepEqual(persisted.rounds[0].slips,[legacy.receipt.slip]);
+  assert.equal(persisted.rounds[1].slips[0].pickOrigin,'manual');
+  persisted.rounds[1].settled=true;
+  Object.assign(persisted.rounds[1].matches[0],{status:'FT',score:[2,0]});
+  assert.equal(liveSnapshot(persisted,u,l.id).rounds[1].publicSlips[0].pickOrigin,'manual');
+  assert.equal(communityFor(persisted,persisted.leagues[0]).history.at(-1).players[0].pickOrigin,'manual');
+ } finally { await f.close(); }
 });
 test('targeted Bar saves preserve unrelated data, replay without duplicate debit, reject stale changes and foreign users',async()=>{
  const f=await fixtureDb();try{

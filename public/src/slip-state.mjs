@@ -1,5 +1,6 @@
 import {eventLocked,noOpenEvents,stakeLocked,slipStakeLimit} from '../slip-events.mjs';
 import {slipPointTerms} from '../scoring.mjs';
+import {pickOrigin as validPickOrigin} from '../bar-pick-origin.mjs';
 export function roundAvailability(round,now=Date.now()){
  if(round?.waitingForOpen)return 'non ancora aperta';
  if(round?.eventBetting){
@@ -113,8 +114,8 @@ export function editablePicks(round,picks,now=Date.now()){
 export function cleanPicks(round, picks = {}) {
   return Object.fromEntries((round?.matches || []).filter(m => typeof picks[m.id] === 'string').map(m => [m.id, picks[m.id]]));
 }
-export function fingerprint(picks = {}, stake = 1) {
-  return JSON.stringify([Object.entries(picks).sort(([a],[b]) => a.localeCompare(b)), Number(stake)]);
+export function fingerprint(picks = {}, stake = 1, pickOrigin) {
+  return JSON.stringify([Object.entries(picks).sort(([a],[b]) => a.localeCompare(b)), Number(stake),...(validPickOrigin(pickOrigin)?[pickOrigin]:[])]);
 }
 function maximumSlipPoints(round, matches, picks) {
   if(!round?.rules)return null;
@@ -151,14 +152,14 @@ export function loadDraft(storage, key, round, now=Date.now()) {
     const draft=JSON.parse(storage.getItem(key) || 'null');
     if(!draft || draft.version!==1 || now-draft.updatedAt>30*86400000 || draft.updatedAt>now+60000 || editingClosed(round,now)) return null;
     // A draft made against another saved version needs an explicit choice by the user.
-    const base=fingerprint(round.slip?.picks,round.pointsOnly?0:round.slip?.stake||1);
+    const base=fingerprint(round.slip?.picks,round.pointsOnly?0:round.slip?.stake||1,round.slip?.pickOrigin);
     const draftBase=!round.slip&&draft.base===fingerprint({},10)?base:draft.base;
-    return {...draft,base:draftBase,picks:cleanPicks(round,draft.picks),conflict:draftBase!==base};
+    return {...draft,base:draftBase,picks:cleanPicks(round,draft.picks),...(draft.pickOrigin?{pickOrigin:validPickOrigin(draft.pickOrigin)}:{}),conflict:draftBase!==base};
   } catch { return null; }
 }
-export function saveDraft(storage,key,{round,picks,stake,base},now=Date.now()) {
+export function saveDraft(storage,key,{round,picks,stake,base,pickOrigin},now=Date.now()) {
   try {
-    storage.setItem(key,JSON.stringify({version:1,updatedAt:now,base:base??fingerprint(round.slip?.picks,round.pointsOnly ? 0 : round.slip?.stake || 1),picks:cleanPicks(round,picks),stake:round.pointsOnly ? 0 : stake}));
+    storage.setItem(key,JSON.stringify({version:1,updatedAt:now,base:base??fingerprint(round.slip?.picks,round.pointsOnly ? 0 : round.slip?.stake || 1,round.slip?.pickOrigin),picks:cleanPicks(round,picks),stake:round.pointsOnly ? 0 : stake,...(validPickOrigin(pickOrigin)?{pickOrigin}:{})}));
     return true;
   } catch { return false; }
 }

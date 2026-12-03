@@ -100,6 +100,8 @@ import {
 } from "./slip-state.mjs";
 import { bindVerdictCard, verdictView, verdictRanking } from "./community.mjs";
 import {openVerdictHonours,openVerdictPostcard} from './verdict-sheets.mjs';
+import {barPickOriginEnabled,eligibleRandomPicks,pickOriginChanged} from '../bar-pick-origin.mjs';
+import {animateBarRandomChoices,randomBarDraft} from './bar-pick-tools.mjs';
 import { chatView, bindChat, stopChat, refreshChat } from "./chat.mjs";
 import {
   requestChatConsent,
@@ -139,6 +141,7 @@ let rankingScope = "league",
   verdictFlipped = false,
   activeMatchId = null;
 let barTicketConfirmed=false,barTicketExitPending=false;
+let draftPickOrigin,barRolling=false,barRollPending=false;
 let barTicketPane='schedina',barTicketScroll=0;
 const BAR_TICKET_PANES=[['schedina','Schedina'],['campionato','Classifica'],['calendario','Calendario']];
 let releaseVerdictCard,verdictMovement;
@@ -474,7 +477,7 @@ async function refresh(reset = false) {
       previousLeagues=state.leagues;
     const wasDirty =
       previousRound &&
-      slipSummary(previousRound, picks, stake, me()?.credits ?? Infinity).dirty;
+      (slipSummary(previousRound, picks, stake, me()?.credits ?? Infinity).dirty||pickOriginChanged(previousRound,draftPickOrigin));
     if (wasDirty && !reset) persistDraft();
     const previousChat=new Map(previousLeagues.map(l=>[l.id,l.chat]));
     if(previousUser===next.user?.id)for(const league of next.leagues)if(previousChat.has(league.id))league.chat=mergeChatSummary(previousChat.get(league.id),league.chat);
@@ -529,6 +532,7 @@ async function refresh(reset = false) {
         draftConflict = {
           picks: { ...picks },
           stake,
+          pickOrigin:draftPickOrigin,
           base: editBaseFingerprint,
         };
       else hydrateDraft();
@@ -594,6 +598,7 @@ function hydrateDraft() {
   editBaseFingerprint = fingerprint(
     r?.slip?.picks,
     r?.pointsOnly ? 0 : r?.slip?.stake || 1,
+    r?.slip?.pickOrigin,
   );
   const nextViewKey=state.user && L() && r && !r.preview ? draftKey(state.user.id,L().id,r) : null;
   if(nextViewKey!==viewKey)activeMarketId=null;
@@ -601,6 +606,7 @@ function hydrateDraft() {
   draftConflict = null;
   picks = { ...(r?.slip?.picks || {}) };
   stake = r?.pointsOnly ? 0 : r?.slip?.stake || 1;
+  draftPickOrigin=r?.slip?.pickOrigin;
   market = {};
   if (viewKey) {
     const d = loadDraft(localStorage, viewKey, r);
@@ -608,6 +614,7 @@ function hydrateDraft() {
     else if (d) {
       picks = d.picks;
       stake = d.stake;
+      draftPickOrigin=d.pickOrigin;
     }
   }
   reconcileSlipDraft(r);
@@ -632,13 +639,14 @@ function persistDraft() {
       round: r,
       picks: draftConflict.picks,
       stake: draftConflict.stake,
+      pickOrigin:draftConflict.pickOrigin,
       base: draftConflict.base ?? editBaseFingerprint,
     });
     return;
   }
   if (
     fingerprint(picks, r.pointsOnly ? 0 : stake) ===
-    fingerprint(r.slip?.picks, r.pointsOnly ? 0 : r.slip?.stake || 1)
+    fingerprint(r.slip?.picks, r.pointsOnly ? 0 : r.slip?.stake || 1)&&!pickOriginChanged(r,draftPickOrigin)
   ) {
     try {
       localStorage.removeItem(viewKey);
@@ -649,6 +657,7 @@ function persistDraft() {
     round: r,
     picks,
     stake,
+    pickOrigin:draftPickOrigin,
     base: editBaseFingerprint,
   });
 }
@@ -707,7 +716,7 @@ function barTicketPage(l, r, m) {
     </div></div>`;
   }
   return header+'<div class="bar-slip-stage"><div class="bar-slip-panel">'+renderSlipV2({round:r,picks,stake,credits:m.credits,openMatch:activeMarketId,esc,fmt,date,
-    barTicket:true,standalone:true,
+    barTicket:true,standalone:true,pickOrigin:draftPickOrigin,
     conflictNotice:draftConflict?'<div class="notice"><b>La schedina è stata aggiornata da un altro dispositivo.</b><p>Puoi tenere la versione salvata oppure recuperare la bozza locale e rivederla.</p><button class="secondary" id="keep-server">Tieni quella salvata</button> <button class="secondary" id="recover-draft">Recupera la bozza</button></div>':''})+(r?'':'<div class="ticket-actions ticket-actions-empty">'+ticketExitButton()+'</div>')+'</div></div>';
 }
 function barVerdictPage(l,r) {
@@ -1233,7 +1242,7 @@ function updateSlipUI() {
 }
 function barTicketHasChanges(){
   const round=R();
-  return !!round&&!editingClosed(round)&&(!!draftConflict||slipSummary(round,picks,stake).dirty);
+  return !!round&&!editingClosed(round)&&(!!draftConflict||slipSummary(round,picks,stake).dirty||pickOriginChanged(round,draftPickOrigin));
 }
 function closeBarTicket(){
   const previous=readAppRoute(history.state?.qdqPreviousRoute||'');
@@ -1242,7 +1251,7 @@ function closeBarTicket(){
   }else navigatePage('lega',{replace:true});
 }
 async function requestBarTicketExit(){
-  if(busy||barTicketExitPending)return;
+  if(busy||barRolling||barTicketExitPending)return;
   if(!barTicketHasChanges()){closeBarTicket();return;}
   barTicketExitPending=true;
   const key=viewKey;
@@ -1257,7 +1266,7 @@ async function requestBarTicketExit(){
 }
 async function saveCurrentSlip() {
   const r=R(),summary=slipSummary(r,picks,stake,me().credits);
-  if(busy||offline||draftConflict||!summary.canSave)
+  if(busy||barRolling||offline||draftConflict||!summary.canSave)
     return;
   const key = viewKey,
     payload = {
@@ -1266,6 +1275,7 @@ async function saveCurrentSlip() {
       picks: summary.picks,
       stake: r.pointsOnly ? 0 : stake,
       baseSavedAt: editBaseSavedAt,
+      ...(barPickOriginEnabled(r)&&draftPickOrigin?{pickOrigin:draftPickOrigin}:{}),
     };
   busy = true;
   updateSlipUI();
@@ -1518,7 +1528,7 @@ function bindBarTicketPanes(main){
   if(list)list.scrollTop=barTicketScroll;
   if(barTicketPane==='calendario')bindBarCalendar();
   const selectPane=(next,{focus=false,direction=0}={})=>{
-    if(!next||next===barTicketPane||busy)return;
+    if(!next||next===barTicketPane||busy||barRolling)return;
     if(list)barTicketScroll=list.scrollTop;
     switchBarPane('.bar-slip-panel',direction,()=>{
       barTicketPane=next;
@@ -1544,6 +1554,41 @@ function bindBarTicketPanes(main){
   const canSwipe=event=>!event.target.closest('dialog,[data-os-header],.ticket-actions');
   bindSwipeBack(main,()=>step(1),'left',canSwipe);
   bindSwipeBack(main,()=>step(-1),'right',canSwipe);
+}
+async function chooseRandomBarPicks(controls,redraw){
+  if(busy||barRolling||barRollPending||offline||draftConflict)return;
+  const key=viewKey,roundId=R()?.id;
+  const active=()=>page==='schedina'&&barTicketPane==='schedina'&&viewKey===key&&R()?.id===roundId;
+  const ticket=()=>active()?$('.bar-ticket[data-ticket-standalone]'):null;
+  if(!ticket()||!eligibleRandomPicks(R()).length)return;
+  barRollPending=true;
+  try{
+    if(draftPickOrigin!=='random'&&Object.keys(picks).length&&
+       !await askConfirmation({title:'Sostituire gli esiti scelti?',message:'Le scelte delle partite ancora giocabili con quote disponibili verranno sorteggiate di nuovo.',
+        confirmLabel:'Sostituisci esiti'}))return;
+    if(!ticket()||busy||offline||draftConflict)return;
+    const ids=new Set(eligibleRandomPicks(R()).map(([id])=>id));
+    if(!ids.size)return;
+    barRolling=true;
+    controls();
+    await animateBarRandomChoices(ticket,ids,()=>!!ticket()&&!offline&&!draftConflict);
+    if(!ticket()||offline||draftConflict)return;
+    const draft=randomBarDraft(R(),picks,draftPickOrigin);
+    if(!draft)return;
+    picks=draft.picks;
+    draftPickOrigin=draft.pickOrigin;
+    persistDraft();
+    notify('Esiti casuali pronti');
+  }finally{
+    if(barRolling){
+      barRolling=false;
+      if(ticket()){
+        redraw();
+        ticket()?.querySelector('[data-ticket-random]')?.focus({preventScroll:true});
+      }
+    }
+    barRollPending=false;
+  }
 }
 function switchBarPane(selector,direction,change){
   animatePaneChange(direction?$(selector):null,direction,()=>{
@@ -1989,7 +2034,8 @@ function openVerdictSlip(button,l,r){
   });
   if(member)bindQuasiZoom(d.querySelector('[data-quasi-member]'),member);
   if(analyzable)loadBarVerdicts(r).then(players=>{if(d.open)barVerdictPatch(d,players);}).catch(()=>{
-    d.querySelector('[data-bar-quip]').hidden=true;
+    const quip=d.querySelector('[data-bar-quip]');
+    if(quip)quip.hidden=true;
     d.querySelector('[data-bar-archetype]').textContent='';
   });
 }
@@ -2228,31 +2274,42 @@ function bindNew(l, r) {
   if (document.querySelector(".v2-slip")) {
     const controls=()=>{
       const bar=$(".v2-slipbar");
-      patchSlipBar(bar,{round:R(),picks,stake,credits:me().credits,esc,fmt,date});
+      const round=R(),ticket=$('.bar-ticket[data-ticket-standalone]');
+      patchSlipBar(bar,{round,picks,stake,credits:me().credits,esc,fmt,date,pickOrigin:draftPickOrigin});
+      const roll=ticket?.querySelector('[data-ticket-random]');
+      if(roll){
+        roll.disabled=barRolling||busy||offline||!!draftConflict||!eligibleRandomPicks(round).length;
+        roll.querySelector('span').textContent=barRolling?'Sorteggio…':'Esiti casuali';
+        ticket.classList.toggle('is-randomizing',barRolling);
+        ticket.querySelector('.ticket-matches').setAttribute('aria-busy',String(barRolling));
+        if(barRolling)ticket.querySelectorAll('.v2-odds-main button').forEach(button=>button.disabled=true);
+      }
       const save=bar?.querySelector("#save-slip");
       if(!save)return;
-      save.disabled=save.disabled||busy||offline||!!draftConflict;
+      save.disabled=save.disabled||busy||barRolling||offline||!!draftConflict;
       if(busy){save.textContent=barTicketConfirmed?"Confermata ✓":"Salvataggio in corso…";save.setAttribute("aria-busy",String(!barTicketConfirmed));}
       else save.removeAttribute("aria-busy");
-      if(busy)bar.querySelectorAll("#stake,[data-stake-step],[data-ticket-stake]").forEach(control=>control.disabled=true);
-      document.querySelectorAll(".bar-slip-screen [data-bar-ticket-exit],.bar-slip-top .quasi-select-button,[data-bar-ticket-pane]").forEach(control=>control.disabled=busy);
+      if(busy||barRolling)bar.querySelectorAll("#stake,[data-stake-step],[data-ticket-stake]").forEach(control=>control.disabled=true);
+      document.querySelectorAll(".bar-slip-screen [data-bar-ticket-exit],.bar-slip-top .quasi-select-button,[data-bar-ticket-pane]").forEach(control=>control.disabled=busy||barRolling);
     };
     const redrawChoices=(fromLive=false)=>{
       const round=R();
-      if(!patchSlipV2(document,{round,picks,stake,credits:me().credits,openMatch:activeMarketId,esc,fmt,date})){if(!fromLive)render();return;}
+      if(!patchSlipV2(document,{round,picks,stake,credits:me().credits,openMatch:activeMarketId,esc,fmt,date,pickOrigin:draftPickOrigin})){if(!fromLive)render();return;}
       controls();bindSlipV2(document,choiceHandlers);
       if(!fromLive)patchSlipResults($('#app'),round,picks,isClosed(round));
     };
     const choiceHandlers={
       onPick: (id, value) => {
         const round=R();
-        if(busy||editingEventLocked(round,round?.matches.find(m=>m.id===id)))return;
+        if(busy||barRolling||editingEventLocked(round,round?.matches.find(m=>m.id===id)))return;
         if (picks[id] === value) delete picks[id]; else picks[id] = value;
+        if(barPickOriginEnabled(round))draftPickOrigin='manual';
         persistDraft(); redrawChoices();
       },
-      onToggle: (id) => { activeMarketId = activeMarketId === id ? null : id; redrawChoices(); },
-      onStake: (value) => { if(busy||editingClosed(r)||slipSummary(r,picks,stake).fixedStake)return; stake = value; persistDraft(); controls(); },
+      onToggle: (id) => { if(barRolling)return;activeMarketId = activeMarketId === id ? null : id; redrawChoices(); },
+      onStake: (value) => { const round=R();if(busy||barRolling||editingClosed(round)||slipSummary(round,picks,stake).fixedStake)return; stake = value; persistDraft(); controls(); },
       onSave: async () => { const pending = saveCurrentSlip(); controls(); await pending; controls(); },
+      onRandom:()=>void chooseRandomBarPicks(controls,redrawChoices),
     };
     controls();
     bindSlipV2(document,choiceHandlers);
@@ -2281,12 +2338,14 @@ function bindNew(l, r) {
     $("#recover-draft").onclick = () => {
       picks = draftConflict.picks;
       stake = draftConflict.stake;
+      draftPickOrigin=draftConflict.pickOrigin;
       draftConflict = null;
       reconcileSlipDraft(R());
       editBaseSavedAt = R()?.slip?.savedAt || null;
       editBaseFingerprint = fingerprint(
         R()?.slip?.picks,
         R()?.pointsOnly ? 0 : R()?.slip?.stake || 1,
+        R()?.slip?.pickOrigin,
       );
       market = {};
       for (const [id, p] of Object.entries(picks))
@@ -2620,7 +2679,7 @@ setInterval(() => {
 
 window.addEventListener("pagehide", persistDraft);
 window.addEventListener('popstate',()=>{const route=readAppRoute();if(!state.user)return;
- if(page==='schedina'&&!(route?.mode==='bar'&&route.page==='schedina'&&(!route.league||route.league===L()?.id))&&(busy||barTicketHasChanges())){
+ if(page==='schedina'&&!(route?.mode==='bar'&&route.page==='schedina'&&(!route.league||route.league===L()?.id))&&(busy||barRolling||barTicketHasChanges())){
    writeAppRoute({mode:'bar',page:'schedina',section:ticketSection(),league:L()?.id,round:selectedRoundId});
    void requestBarTicketExit();
    return;

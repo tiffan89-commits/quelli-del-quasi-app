@@ -9,8 +9,10 @@ import { slipSummary, editingClosed,editingEventLocked,sourceOf,roundAvailabilit
 import { barKickoff,hasFinalScore,inlineResultView,slipNotice } from '../slip-results.mjs';
 import {orderSlipMatches} from '../../match-layout.mjs';
 import {teamCode,pickCode} from '../bar-slips.mjs';
+import {barBasicPicks,barPickOriginEnabled,eligibleRandomPicks,pickOriginChanged} from '../../bar-pick-origin.mjs';
+import {barDiceIcon} from '../bar-pick-tools.mjs';
 
-export const MAIN = ['1', 'X', '2'];
+export const MAIN = barBasicPicks;
 export const EXTRA = ['1X', '12', 'X2', 'Under 2.5', 'Over 2.5', 'Goal', 'No Goal'];
 const show = (p) => p.replace(' 2.5', ' 2,5');
 const ticketQuote=new Intl.NumberFormat('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -55,7 +57,7 @@ function option(m, p, picks, closed, esc, fmt, pointsOnly,round,barTicket=false)
     '<b>' + esc(show(p)) + '</b><span' + (!pointsOnly&&quote?' data-odd="'+esc(quote)+'"':'') + '>' + esc(pointsOnly?'Solo punti':quote?label:'?') + '</span>'+points+'</button>';
 }
 
-export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, openMatch = null, esc, fmt, date, fantasyMeta, teamLabel=slipTeamLabel,barTicket=false,standalone=false,roundPicker='',conflictNotice='' }) {
+export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, openMatch = null, esc, fmt, date, fantasyMeta, teamLabel=slipTeamLabel,barTicket=false,standalone=false,roundPicker='',conflictNotice='',pickOrigin }) {
   if (!round) return '<section class="card empty"><h1>La prossima è quella buona.</h1><p>La prossima schedina sarà disponibile a breve.</p></section>';
   const partial=round.eventBetting===true,closed=editingClosed(round),preview=round.preview===true&&!closed,ready=(partial?!closed:roundAvailability(round)==='aperta')||preview, fanta = sourceOf(round) === 'fantacalcio', pointsOnly = round.pointsOnly === true;
   const sum = slipSummary(round, picks, stake, credits);
@@ -97,8 +99,8 @@ export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, ope
     return `<section class="v2-slip bar-ticket" data-slip-source="${fanta?'fantacalcio':'seriea'}" data-slip-round="${esc(round.id||'')}"${standalone?' data-ticket-standalone':''}>
       ${standalone?'':`<div class="ticket-round">${roundPicker}${fanta&&!pointsOnly?`<small class="ticket-balance">${fmt(credits)} crediti disponibili</small>`:''}<button type="button" data-ticket-count ${sum.count===sum.total?'disabled':''}
         aria-label="${sum.count} di ${sum.total} scelte. Vai alla prima partita senza scelta">${sum.count} di ${sum.total} scelte</button></div>`}
-      ${conflictNotice}<div class="ticket-matches" data-slip-match-list>${rows}</div>
-      ${renderTicketBar({round,picks,stake,credits,fmt,standalone})}
+      ${conflictNotice}${standalone&&!fanta&&barPickOriginEnabled(round)?renderRandomToolbar(round,closed):''}<div class="ticket-matches" data-slip-match-list>${rows}</div>
+      ${renderTicketBar({round,picks,stake,credits,fmt,standalone,pickOrigin})}
       ${match&&!pointsOnly?`<dialog class="ticket-markets" data-ticket-markets="${esc(match.id)}" aria-labelledby="ticket-markets-title">
         <div class="ticket-sheet"><div class="ticket-sheet-head"><h2 id="ticket-markets-title">${esc(match.home+' – '+match.away)}</h2>
           <button type="button" data-ticket-dismiss aria-label="Chiudi altri esiti">×</button></div>
@@ -111,15 +113,22 @@ export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, ope
     (ready ? renderTicketBar({round,picks,stake,credits,fmt}) : '');
 }
 
+function renderRandomToolbar(round,closed){
+ return `<div class="ticket-random-toolbar"${closed?' hidden':''}>
+  <h2>Partite</h2>
+  <button type="button" class="secondary ticket-random-button" data-ticket-random${eligibleRandomPicks(round).length?'':' disabled'}>${barDiceIcon}<span>Esiti casuali</span></button>
+ </div>`;
+}
+
 function stakeBounds(sum,stake){
   const step=Number.isInteger(stake)?1:0.01,max=step===1?Math.floor(sum.maxStake):sum.maxStake;
   return {step,max,value:Math.max(1,Math.min(stake,max))};
 }
 
-function renderTicketBar({round,picks,stake,credits,fmt,standalone=false}){
+function renderTicketBar({round,picks,stake,credits,fmt,standalone=false,pickOrigin}){
   const sum=slipSummary(round,picks,stake,credits);
   const {max,value}=stakeBounds(sum,stake);
-  const saved=!!round.slip&&!sum.dirty;
+  const saved=!!round.slip&&!sum.dirty&&!pickOriginChanged(round,pickOrigin);
   const unavailable=sum.status==='Non ancora aperta',preview=round.preview===true;
   const adjust=!sum.closed&&!sum.fixedStake&&!preview;
   const quick=[10,25,50,'Max'];
@@ -185,6 +194,8 @@ export function patchSlipV2(root,options){
   else if(extra)extra.remove();else if(nextExtra)odds.after(nextExtra);
  }
  if(barTicket){
+  const toolbar=current.querySelector('.ticket-random-toolbar'),nextToolbar=fresh.querySelector('.ticket-random-toolbar');
+  if(toolbar&&nextToolbar)patchRegion(toolbar,nextToolbar.outerHTML);
   const nextCount=fresh.querySelector('[data-ticket-count]');
   if(nextCount)patchRegion(current.querySelector('[data-ticket-count]'),nextCount.outerHTML);
   const dialog=current.querySelector('.ticket-markets'),nextDialog=fresh.querySelector('.ticket-markets');
@@ -200,7 +211,9 @@ export function patchSlipV2(root,options){
 }
 
 // handlers: onPick(matchId, value), onToggle(matchId), onStake(n), onSave()
-export function bindSlipV2(root, { onPick, onToggle, onStake, onSave }) {
+export function bindSlipV2(root, { onPick, onToggle, onStake, onSave, onRandom }) {
+  const random=root.querySelector('[data-ticket-random]');
+  if(random&&onRandom)random.onclick=onRandom;
   root.querySelectorAll('.v2-odd[data-pick]').forEach(b => b.onclick = () => onPick(b.dataset.pick, b.dataset.value));
   root.querySelectorAll('[data-v2-more]').forEach(b => b.onclick = () => onToggle(b.dataset.v2More));
   const input=root.querySelector('#stake');

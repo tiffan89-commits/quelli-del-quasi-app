@@ -3,6 +3,9 @@ import {quasiScene} from './quasi-scene.mjs';
 import {inlineResultView,slipNotice} from './slip-results.mjs';
 import {orderSlipMatches} from '../match-layout.mjs';
 import {PITCH_FLIP_ICON} from './lineup-pitch.mjs';
+import {barBrainIcon,barDiceIcon} from './bar-pick-tools.mjs';
+import {barPickOriginEnabled,pickOrigin} from '../bar-pick-origin.mjs';
+import {stableHash} from './reward-catalog.mjs';
 // "Le schedine del Bar": one table tile, one small tile per player (Quasi, name, mini-schedina, joke, profile button).
 // The verdict texts load in a single request after the first paint; the tiles never wait for them.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,6 +29,19 @@ export function bettorSubtitle(p){
 }
 const riskColor=risk=>Math.max(0,Math.min(100,Number(risk)||0));
 const riskBadge=risk=>`<span class="bar-risk-badge" style="--risk-hue:${Math.round((100-riskColor(risk))*1.2)}">Rischio ${riskColor(risk)}/100</span>`;
+const chanceQuips=[
+ 'Ha delegato al fato. Il fato ha chiesto di essere pagato in gettoni.',
+ 'Il dado ha fatto la formazione. Se va male, conferenza stampa al dado.',
+ 'Ha studiato tutte le partite. Poi ha estratto il dado e ha chiuso il quaderno.',
+ 'Ha lasciato decidere al caso. Al Bar si chiama fiducia nello staff.',
+ 'Il fato ha preso la penna. Lui ha tenuto lo scontrino.',
+ 'Il dado ha parlato. Il debutto in panchina, invece, è rimandato.'
+];
+function slipOriginLabel(mode){
+ if(!mode)return '';
+ const label=mode==='random'?'Esiti sorteggiati':'Esiti scelti a mano';
+ return `<span class="bar-pick-origin" role="img" aria-label="${label}" title="${label}">${mode==='random'?barDiceIcon:barBrainIcon}</span>`;
+}
 export function barBetTiles(r,slip,fmt,{interactive=true}={}){
  const tag=interactive?'button':'div';
  return orderSlipMatches(r.matches.filter(m=>!m.void)).map(m=>{
@@ -44,9 +60,13 @@ export function barSlipStub(r,slip,fmt,name,{compact=false}={}){
 }
 export function barSlipCard({l,r,slip,me,fmt,analyzable,showProfile=analyzable,crown,compact}){
  const player=l.members.find(x=>x.uid===slip.uid)||{},name=player.name||'Giocatore';
- const front=`<div class="bar-who"><button type="button" class="bar-quasi" data-quasi-member="${esc(slip.uid)}" aria-label="Guarda il Quasi di ${esc(name)}">${quasiScene(player.avatar,name,{compact:true})}</button><div class="bar-id"><div class="bar-name-line"><h3>${esc(name)}${me?' <em>Tu</em>':''}</h3><span data-bar-risk hidden></span></div><span class="bar-archetype" data-bar-archetype>${analyzable?'Il bar sta scrivendo il verbale…':''}</span></div>${crown?'<span class="bar-crown" title="Più pronostici giusti della giornata">🏆</span>':''}</div>${analyzable?'<p class="bar-quip" data-bar-quip><span class="bar-skeleton"></span><span class="bar-skeleton short"></span></p>':''}${barSlipStub(r,slip,fmt,name,{compact})}`;
+ const origin=barPickOriginEnabled(r)&&pickOrigin(slip.pickOrigin);
+ const headline=origin==='random'?chanceQuips[stableHash(String(r.id)+':'+slip.uid)%chanceQuips.length]:'';
+ const quip=headline?`<p class="bar-quip" data-chance-quip>«${headline}»</p>`:
+  analyzable?'<p class="bar-quip" data-bar-quip><span class="bar-skeleton"></span><span class="bar-skeleton short"></span></p>':'';
+ const front=`<div class="bar-who"><button type="button" class="bar-quasi" data-quasi-member="${esc(slip.uid)}" aria-label="Guarda il Quasi di ${esc(name)}">${quasiScene(player.avatar,name,{compact:true})}</button><div class="bar-id"><div class="bar-name-line"><h3>${esc(name)}${me?' <em>Tu</em>':''}</h3>${slipOriginLabel(origin)}<span data-bar-risk hidden></span></div><span class="bar-archetype" data-bar-archetype>${analyzable?'Il bar sta scrivendo il verbale…':''}</span></div>${crown?'<span class="bar-crown" title="Più pronostici giusti della giornata">🏆</span>':''}</div>${quip}${barSlipStub(r,slip,fmt,name,{compact})}`;
  const profile=showProfile?`<div class="bar-card-front pitch-flip-face pitch-flip-front" aria-hidden="false">${front}</div><div class="bar-card-back pitch-flip-face pitch-flip-back" inert aria-hidden="true" data-bar-profile><p role="status">Caricamento…</p></div><button type="button" class="bar-profile pitch-flip-button" data-pitch-flip="Profilo" data-pitch-back-label="Schedina" aria-pressed="false" data-analyze="${esc(slip.uid)}" data-round="${esc(r.id)}">${PITCH_FLIP_ICON}<span>Profilo</span></button>`:front;
- return `<article class="bar-tile${me?' is-me':''}${showProfile?' pitch-flip-card':''}" data-bar-uid="${esc(slip.uid)}">${profile}</article>`;
+ return `<article class="bar-tile${me?' is-me':''}${showProfile?' pitch-flip-card':''}" data-bar-uid="${esc(slip.uid)}"${origin?` data-pick-origin="${origin}"`:''}>${profile}</article>`;
 }
 export function barRoundHeader(rounds,selectedId){
  return `<header class="bar-head" data-os-header><label class="bar-round"><span class="sr-only">Giornata</span><select id="round-switch">${rounds.map(r=>`<option value="${esc(r.id)}" ${r.id===selectedId?'selected':''}>${esc(r.title)}</option>`).join('')}</select></label></header>`;
@@ -69,7 +89,7 @@ export function barVerdictPatch(root,players){
   const q=tileEl.querySelector('[data-bar-quip]');if(q){q.hidden=false;q.textContent='«'+p.headline+'»';q.classList.add('is-ready');}
   const risk=tileEl.querySelector('[data-bar-risk]');if(risk){risk.hidden=false;risk.innerHTML=riskBadge(p.risk);}
   const who=tileEl.querySelector('.bar-who');
-  if(who&&players.length>2&&max!==min&&!who.querySelector('.bar-badge')){const badge=p.risk===max?['🎲','Il più spericolato']:p.risk===min?['🧯','Il pompiere']:null;if(badge){const b=document.createElement('span');b.className='bar-badge';b.title=badge[1];b.textContent=badge[0];who.append(b);}}
+  if(who&&!tileEl.dataset.pickOrigin&&players.length>2&&max!==min&&!who.querySelector('.bar-badge')){const badge=p.risk===max?['🎲','Il più spericolato']:p.risk===min?['🧯','Il pompiere']:null;if(badge){const b=document.createElement('span');b.className='bar-badge';b.title=badge[1];b.textContent=badge[0];who.append(b);}}
  }
 }
 export function barProfileView(p,{name,avatar,slip,round,fmt}){
