@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.52.2](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.52.1...v0.52.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* rifinisci classifica, swipe e verdetto del Bar ([b2d0943](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/b2d094341e6d47a8f6829abd3bc723877dcd3795))
+
 ## [0.52.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.52.0...v0.52.1) (2026-12-03)
 
 
