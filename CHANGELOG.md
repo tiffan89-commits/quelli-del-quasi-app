@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.53.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.52.2...v0.53.0) (2026-12-03)
+
+
+### Features
+
+* aggiungi il dettaglio squadra e la forma Serie A ([239988a](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/239988a961ea37498339043720ef91e717b0ca2e))
+
 ## [0.52.2](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.52.1...v0.52.2) (2026-12-03)
 
 
