@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.52.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.51.0...v0.52.0) (2026-12-03)
+
+
+### Features
+
+* apri la schedina del Bar da Oggi ([ff5a0dc](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/ff5a0dcca83ee4140104be6cf9b35da4af8febcc))
+
 ## [0.51.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.50.1...v0.51.0) (2026-12-03)
 
 
