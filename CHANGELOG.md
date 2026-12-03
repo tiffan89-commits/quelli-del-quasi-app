@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.52.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.52.0...v0.52.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* aggiorna lo studio schedina e la navigazione del Bar ([b5ee06d](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/b5ee06df641630ca7177d5ed619adbcd522e0de1))
+
 ## [0.52.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.51.0...v0.52.0) (2026-12-03)
 
 
