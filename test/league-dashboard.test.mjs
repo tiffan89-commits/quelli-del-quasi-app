@@ -34,8 +34,13 @@ test('Bar home shows saved results in the story, ten segments and the play actio
  assert.equal(document.querySelectorAll('.bar-home-segments i').length,10);
  for(const type of ['yes','no','pending'])assert.ok(document.querySelector('.bar-home-segments .is-'+type));
  assert.ok(document.querySelector('.story-rewards'));
- assert.match(document.querySelector('.bar-home-cta').textContent,/Schedina · Giornata 12/);
- next.slip={picks:{f:'1'}};document=render();assert.match(document.querySelector('.bar-home-cta').textContent,/Rivedi schedina · Giornata 12/);
+ assert.match(document.querySelector('.bar-home-cta').textContent,/Compila la schedina · Giornata 12/);
+ next.slip={picks:{f:'1'}};document=render();assert.match(document.querySelector('.bar-home-cta').textContent,/Modifica schedina · Giornata 12/);
+ next.waitingForOpen=true;
+ const review=render().querySelector('.bar-home-cta');
+ assert.match(review.textContent,/Rivedi la tua schedina · Giornata 11/);
+ assert.equal(review.dataset.dashboardSlip,'closed');
+ assert.equal(review.hasAttribute('disabled'),false);
 });
 
 test('a newly settled Bar round shows the same winning postcards to members who did not play',()=>{

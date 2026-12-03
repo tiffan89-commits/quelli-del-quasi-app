@@ -18,7 +18,7 @@ const match={id:'m',home:'Casa',away:'Ospiti',status:'LIVE',liveScore:[1,0],fant
 const round={id:'r',source:'fantacalcio',number:8,nativeFanta,kickoff:'2026-11-01T12:00Z',competitionKey:'native-key',matches:[match]};
 test('Bar navigation remains Serie A while Fanta slips retain their current round',()=>{
  const plain={id:'plain',rounds:[]},linked={id:'bar',rounds:[round]};
- assert.deepEqual(routeForTab('schedina',plain,[plain,linked]),{page:'schedina',sourceScope:'seriea'});
+ assert.deepEqual(routeForTab('verdetto',plain,[plain,linked]),{page:'verdetto',sourceScope:'seriea'});
  assert.deepEqual(routeForTab('classifica',linked,[plain,linked]),{page:'classifiche',sourceScope:'seriea'});
  const old={...round,id:'old',number:1,archived:true},future={...round,id:'future',number:9,kickoff:'2026-11-08T12:00Z'};
  assert.equal(currentSlipRound([old,future,round],Date.parse('2026-11-02')).id,'r');

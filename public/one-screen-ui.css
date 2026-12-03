@@ -465,7 +465,6 @@ button.verdict-standing-line:is(:hover,:focus-visible){background:color-mix(in s
 .verdict-slip-head button{min-width:40px;min-height:36px;padding:3px 8px}
 .verdict-slip-body{overflow-y:auto;overscroll-behavior:contain}
 .verdict-slip-body .bar-tile{min-width:0;min-height:0;padding:5px;gap:3px}
-.verdict-slip-body .bar-tile.pitch-flip-card{padding-bottom:30px}
 .verdict-slip-body .bar-who{grid-template-columns:37px minmax(0,1fr);gap:6px}
 .verdict-slip-body .bar-quasi{width:37px;height:37px}
 .verdict-slip-body .bar-quasi .quasi-scene{width:100%;height:100%;aspect-ratio:1}
@@ -712,6 +711,34 @@ html.os-on main.os-root .home-sections .fanta-match-link,html.os-on main.os-root
 .home-sections .recap-gift{margin-top:8px}
 .home-sections .recap-empty p{margin:4px 0 0}
 @media(min-width:900px){html.os-on main.os-root .league-dashboard.home-sections>*~*{margin-top:0!important}}
+
+/* Schermata autonoma della schedina del Bar. */
+html:has(#app>main.bar-slip-screen){overflow:hidden}
+body:has(#app>main.bar-slip-screen){
+  --ux-header-height:0px;
+  position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+}
+body:has(#app>main.bar-slip-screen) #app-header{display:none}
+body:not(.match-page-active):has(#app>main.bar-slip-screen) #app{
+  flex:1;min-height:0!important;display:flex;flex-direction:column;padding-bottom:0!important;
+}
+body:has(#app>main.bar-slip-screen) #app>main.bar-slip-screen{
+  display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden;
+  margin-block:0!important;max-width:760px!important;
+  padding:0 0 env(safe-area-inset-bottom)!important;
+}
+.bar-slip-top{
+  flex:none;display:flex;align-items:center;gap:12px;
+  padding:calc(8px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line);
+}
+.bar-slip-top h1{font-size:clamp(23px,6vw,31px);line-height:1.04;margin:0}
+.bar-slip-top p{color:var(--muted);font-size:12px;margin:2px 0 0}
+.bar-slip-top .screen-back{flex:none;color:var(--lime);font-size:24px;line-height:1}
+.bar-slip-screen>.bar-ticket{padding-top:6px}
+body.match-page-active:has(#app>main.bar-slip-screen) main.match-page{
+  padding-top:max(8px,env(safe-area-inset-top))!important;
+}
+.v2-tabbar [data-v2-tab="verdetto"] span{white-space:normal;text-align:center;line-height:1.05}
 
 /* La mia schedina. Solo le partite scorrono tra il selettore e il riepilogo. */
 html:has(#app>main .bar-ticket){overflow:hidden}

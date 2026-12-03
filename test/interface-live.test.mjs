@@ -214,10 +214,11 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.match(html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1], /data-v2-tab="oggi"/);
   const beforeNavigation=requestCount;blockRequests=true;
   try{
-    for(const target of ['profilo','classifiche','calendario','quasi','regolamento','admin','lega','schedina']){
+    for(const target of ['profilo','classifiche','calendario','quasi','regolamento','admin','lega','verdetto','schedina']){
       vm.runInContext('navigatePage('+JSON.stringify(target)+')',ctx);
       assert.equal(vm.runInContext('page',ctx),target==='profilo'?'impostazioni':target);
-      assert.match(html,/aria-current="page"/);
+      if(target==='schedina')assert.ok(!html.includes('class="v2-tabbar"'));
+      else assert.match(html,/aria-current="page"/);
       if(target==='profilo')assert.match(html,/Impostazioni/);
       if(target==='lega')assert.match(html,/class="bar-home-hero"/);
     }
@@ -231,20 +232,19 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.match(html,/1 – 0/);
   assert.match(html,/43&#39;/);
   assert.doesNotMatch(html,/Il Marcatore|Il Difensore/);
-  assert.doesNotMatch(html, /id="open-chat"/);assert.match(html,/data-chat-badge/);
-  const nav = html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1];
-  assert.equal(nav.includes("Movimenti"), false);
-  assert.doesNotMatch(nav, /data-v2-tab="io"/);assert.doesNotMatch(nav,/data-v2-tab="profilo"/);assert.doesNotMatch(html,/aria-label="Apri impostazioni"|class="ux-profile"/);
-  assert.equal(nav.includes("Regolamento"), false);
-  assert.equal(nav.includes('data-page="altri"'), false);
+  assert.ok(!html.includes('class="v2-tabbar"'));
   assert.match(html, /La mia schedina/);
-  assert.doesNotMatch(html, /data-slip-scope="bar"/);
-  assert.match(html, /data-slip-scope="community"/);
-  vm.runInContext("R().closed=true;slipScope='community';render()", ctx);
+  assert.match(html, /Chiudi la schedina e torna a Oggi/);
+  assert.ok(!html.includes('data-slip-scope'));
+  vm.runInContext("R().closed=true;page='verdetto';render()", ctx);
   assert.match(html, /Verdetto parziale/);
   assert.match(html, /Classifica punti di giornata/);
-  vm.runInContext("slipScope='mine';render()", ctx);
-  assert.match(nav, /data-v2-tab="schedina"/);
+  assert.match(html,/data-chat-badge/);
+  assert.ok(!html.includes('data-dashboard-slip'));
+  const nav = html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/g).at(-1);
+  assert.match(nav,/data-v2-tab="verdetto"/);
+  assert.doesNotMatch(nav,/Movimenti|Regolamento|data-v2-tab="(io|profilo|schedina)"|data-page="altri"/);
+  assert.doesNotMatch(html,/aria-label="Apri impostazioni"|class="ux-profile"|id="open-chat"/);
   vm.runInContext("page='calendario';barCalendar.openRound=state.calendar.rounds[0].number;render()", ctx);
   assert.match(html, /data-bar-calendar-match=/);
   assert.match(html, /data-page="calendario" aria-pressed="true"/);
