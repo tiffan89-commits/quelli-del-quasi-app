@@ -19,7 +19,7 @@ import {randomLeagueControls,bindRandomLeagues} from '../public/src/random-leagu
 import {fantasyAccount,fantasyGroup,fantasyWalletKey} from '../public/src/fantasy-accounts.mjs';
 import * as v2Tabs from '../public/src/v2/tabs.mjs';
 import {renderLeagueChip,isLeagueAdmin} from '../public/src/v2/league-switcher.mjs';
-import {renderSlipV2,patchSlipV2,patchSlipBar} from '../public/src/v2/slip-v2.mjs';
+import {renderSlipV2,patchSlipV2,patchSlipBar,ticketExitButton} from '../public/src/v2/slip-v2.mjs';
 import {barModeSwitch} from '../public/src/fanta-mode.mjs';
 import {inlineResultView,patchSlipResults} from '../public/src/slip-results.mjs';
 import {leagueIdentityKey} from '../public/src/league-theme.mjs';
@@ -128,7 +128,7 @@ test("live results render inside the slip, calendar remains clickable, standings
     randomLeagueControls,bindRandomLeagues,
     fantasyAccount,fantasyGroup,fantasyWalletKey,
     isLeagueEntryPage,renderLeagueEntry,renderLeagueOnboarding,bindLeagueCreation,leagueWorkspace,barLeagueFallback,bindLeagueWorkspace,refreshFantaMembership(){},
-    ...v2Tabs, leagueActions,barHomeInvite,settingsFooter,presidentEntry,renderLeagueChip, isLeagueAdmin, renderSlipV2,patchSlipV2,placeAppFooter,restoreAppFooter,presidentPanel,presidentLaunch,presidentWorkspace,presidentOperationButtons,bindPresidentPanel,backButton,barAccessible,bindLeagueGameAccess,leagueGameAccessForm,bindSiteValidation(){},bindScreenBack(){},
+    ...v2Tabs, leagueActions,barHomeInvite,settingsFooter,presidentEntry,renderLeagueChip, isLeagueAdmin, renderSlipV2,patchSlipV2,ticketExitButton,placeAppFooter,restoreAppFooter,presidentPanel,presidentLaunch,presidentWorkspace,presidentOperationButtons,bindPresidentPanel,backButton,barAccessible,bindLeagueGameAccess,leagueGameAccessForm,bindSiteValidation(){},bindScreenBack(){},
     pendingInvite(){return null;},markSession(){},hideLanding(){},showLanding(){},bindLanding(){},clearPendingInvite(){},
     bindTabBar(handler){barTab=handler;},bindLeagueSwitcher(){},bindSlipV2(){},
     crypto: { randomUUID: () => "test-request-id" },
@@ -214,7 +214,7 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.match(html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1], /data-v2-tab="oggi"/);
   const beforeNavigation=requestCount;blockRequests=true;
   try{
-    for(const target of ['profilo','classifiche','calendario','quasi','regolamento','admin','lega','verdetto','schedina']){
+    for(const target of ['profilo','classifiche','quasi','regolamento','admin','lega','verdetto','schedina']){
       vm.runInContext('navigatePage('+JSON.stringify(target)+')',ctx);
       assert.equal(vm.runInContext('page',ctx),target==='profilo'?'impostazioni':target);
       if(target==='schedina')assert.ok(!html.includes('class="v2-tabbar"'));
@@ -234,7 +234,9 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.doesNotMatch(html,/Il Marcatore|Il Difensore/);
   assert.ok(!html.includes('class="v2-tabbar"'));
   assert.match(html, /La mia schedina/);
-  assert.match(html, /Chiudi la schedina e torna a Oggi/);
+  assert.match(html, /class="bar-slip-top"[\s\S]*?<select id="round-switch">[\s\S]*?<\/header>/);
+  assert.match(html, /data-bar-ticket-exit>Esci/);
+  assert.ok(!html.includes('data-ticket-count'));
   assert.ok(!html.includes('data-slip-scope'));
   vm.runInContext("R().closed=true;page='verdetto';render()", ctx);
   assert.match(html, /Verdetto parziale/);
@@ -245,9 +247,10 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.match(nav,/data-v2-tab="verdetto"/);
   assert.doesNotMatch(nav,/Movimenti|Regolamento|data-v2-tab="(io|profilo|schedina)"|data-page="altri"/);
   assert.doesNotMatch(html,/aria-label="Apri impostazioni"|class="ux-profile"|id="open-chat"/);
-  vm.runInContext("page='calendario';barCalendar.openRound=state.calendar.rounds[0].number;render()", ctx);
+  vm.runInContext("page='schedina';barTicketPane='calendario';barCalendar.openRound=state.calendar.rounds[0].number;render()", ctx);
   assert.match(html, /data-bar-calendar-match=/);
-  assert.match(html, /data-page="calendario" aria-pressed="true"/);
+  assert.match(html, /data-bar-ticket-pane="calendario" aria-pressed="true"/);
+  assert.ok(!html.includes('class="v2-tabbar"'));
   assert.equal(html.includes("Il Marcatore"), false);
   vm.runInContext("page='profilo';render()", ctx);
   assert.doesNotMatch(html, /Movimenti e giornate archiviate/);
@@ -294,14 +297,14 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.doesNotMatch(html, /Le leghe di cui fai parte|Associa Chrome/);
   assert.doesNotMatch(html, /chat-context-button|id="switch"/);
   vm.runInContext("page='classifiche';rankingScope='seriea';render()", ctx);
-  assert.match(html,/data-ranking-metric="points"/);assert.doesNotMatch(html,/Vittorie casa/);
-  vm.runInContext("page='seriea';sourceScope='seriea';render()",ctx);
+  assert.match(html,/data-ranking-metric="points"/);assert.doesNotMatch(html,/Vittorie casa|classification-tabs|data-bar-ticket-pane/);
+  vm.runInContext("page='schedina';barTicketPane='campionato';sourceScope='seriea';render()",ctx);
   assert.match(html,/Classifica del campionato/);assert.doesNotMatch(html,/Vittorie casa|Vittorie fuori|differenza reti|Ultimo aggiornamento/);assert.match(html,/serie-table-card/);
-  vm.runInContext("slipScope='mine'",ctx);
-  vm.runInContext("page='schedina';rankingScope='league';render()", ctx);
+  assert.match(html,/data-bar-ticket-pane="campionato" aria-pressed="true"/);
+  vm.runInContext("page='schedina';barTicketPane='schedina';rankingScope='league';render()", ctx);
   assert.doesNotMatch(html, /data-source="fantacalcio"/);
   vm.runInContext(
-    "state.leagues[0].fantasyConnections=[{status:'pairing'}];page='calendario';render()",
+    "state.leagues[0].fantasyConnections=[{status:'pairing'}];page='schedina';barTicketPane='calendario';render()",
     ctx,
   );
   assert.doesNotMatch(html, /data-calendar-source="fantacalcio"/);
@@ -311,10 +314,12 @@ test("live results render inside the slip, calendar remains clickable, standings
   );
   assert.match(html, /aria-label="Calendario di Serie A"/);
   assert.doesNotMatch(html, /data-calendar-source="fantacalcio"/);
-  barTab('schedina');
+  assert.equal(vm.runInContext("barPageFor({page:'classifica',section:'calendario'})",ctx),'schedina');
+  assert.equal(vm.runInContext("ticketPaneFor({page:'seriea'})",ctx),'campionato');
+  barTab('verdetto');
   assert.equal(fantaEntries,0,'Bar tabs stay inside the Bar; the header opens Fanta');
   assert.equal(vm.runInContext('sourceScope',ctx),'seriea','opening native Fanta must not change the Bar scope');
-  vm.runInContext("page='schedina';sourceScope='seriea';render()", ctx);
+  vm.runInContext("page='schedina';barTicketPane='schedina';sourceScope='seriea';render()", ctx);
   assert.doesNotMatch(html, /data-source=/);
   assert.ok(vm.runInContext("availableRounds().every(r=>sourceOf(r)==='seriea')",ctx));
   vm.runInContext("sourceScope='fantacalcio';render()", ctx);

@@ -29,13 +29,13 @@ test('Bar home shows saved results in the story, ten segments and the play actio
  const league={id:'l',name:'Bar',members:[{uid:'u',points:5.76}],rounds:[closed,next],progression:{seriea:{history}}};
  const render=()=>parseHTML(leagueDashboard(league,{id:'u',name:'Quasi'},'seriea',false,String,String,null,now)).document;
  let document=render();
- assert.equal(document.querySelector('[data-dashboard-slip="closed"] b').textContent,'Giornata 11');
+ assert.equal(document.querySelector('[data-dashboard-verdict="closed"] b').textContent,'Giornata 11');
  assert.match(document.querySelector('[data-story-card]').innerHTML,/3\/10 prese/);
  assert.equal(document.querySelectorAll('.bar-home-segments i').length,10);
  for(const type of ['yes','no','pending'])assert.ok(document.querySelector('.bar-home-segments .is-'+type));
  assert.ok(document.querySelector('.story-rewards'));
  assert.match(document.querySelector('.bar-home-cta').textContent,/Compila la schedina · Giornata 12/);
- next.slip={picks:{f:'1'}};document=render();assert.match(document.querySelector('.bar-home-cta').textContent,/Modifica schedina · Giornata 12/);
+ next.slip={picks:{f:'1'}};document=render();assert.match(document.querySelector('.bar-home-cta').textContent,/Rivedi la schedina · Giornata 12/);
  next.waitingForOpen=true;
  const review=render().querySelector('.bar-home-cta');
  assert.match(review.textContent,/Rivedi la tua schedina · Giornata 11/);

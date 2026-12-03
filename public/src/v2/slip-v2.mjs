@@ -55,7 +55,7 @@ function option(m, p, picks, closed, esc, fmt, pointsOnly,round,barTicket=false)
     '<b>' + esc(show(p)) + '</b><span' + (!pointsOnly&&quote?' data-odd="'+esc(quote)+'"':'') + '>' + esc(pointsOnly?'Solo punti':quote?label:'?') + '</span>'+points+'</button>';
 }
 
-export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, openMatch = null, esc, fmt, date, fantasyMeta, teamLabel=slipTeamLabel,barTicket=false,roundPicker='',conflictNotice='' }) {
+export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, openMatch = null, esc, fmt, date, fantasyMeta, teamLabel=slipTeamLabel,barTicket=false,standalone=false,roundPicker='',conflictNotice='' }) {
   if (!round) return '<section class="card empty"><h1>La prossima è quella buona.</h1><p>La prossima schedina sarà disponibile a breve.</p></section>';
   const partial=round.eventBetting===true,closed=editingClosed(round),preview=round.preview===true&&!closed,ready=(partial?!closed:roundAvailability(round)==='aperta')||preview, fanta = sourceOf(round) === 'fantacalcio', pointsOnly = round.pointsOnly === true;
   const sum = slipSummary(round, picks, stake, credits);
@@ -94,11 +94,11 @@ export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, ope
   }).join('');
   if(barTicket){
     const match=round.matches.find(m=>m.id===openMatch);
-    return `<section class="v2-slip bar-ticket" data-slip-source="${fanta?'fantacalcio':'seriea'}" data-slip-round="${esc(round.id||'')}">
-      <div class="ticket-round">${roundPicker}${fanta&&!pointsOnly?`<small class="ticket-balance">${fmt(credits)} crediti disponibili</small>`:''}<button type="button" data-ticket-count ${sum.count===sum.total?'disabled':''}
-        aria-label="${sum.count} di ${sum.total} scelte. Vai alla prima partita senza scelta">${sum.count} di ${sum.total} scelte</button></div>
+    return `<section class="v2-slip bar-ticket" data-slip-source="${fanta?'fantacalcio':'seriea'}" data-slip-round="${esc(round.id||'')}"${standalone?' data-ticket-standalone':''}>
+      ${standalone?'':`<div class="ticket-round">${roundPicker}${fanta&&!pointsOnly?`<small class="ticket-balance">${fmt(credits)} crediti disponibili</small>`:''}<button type="button" data-ticket-count ${sum.count===sum.total?'disabled':''}
+        aria-label="${sum.count} di ${sum.total} scelte. Vai alla prima partita senza scelta">${sum.count} di ${sum.total} scelte</button></div>`}
       ${conflictNotice}<div class="ticket-matches" data-slip-match-list>${rows}</div>
-      ${renderTicketBar({round,picks,stake,credits,fmt})}
+      ${renderTicketBar({round,picks,stake,credits,fmt,standalone})}
       ${match&&!pointsOnly?`<dialog class="ticket-markets" data-ticket-markets="${esc(match.id)}" aria-labelledby="ticket-markets-title">
         <div class="ticket-sheet"><div class="ticket-sheet-head"><h2 id="ticket-markets-title">${esc(match.home+' – '+match.away)}</h2>
           <button type="button" data-ticket-dismiss aria-label="Chiudi altri esiti">×</button></div>
@@ -116,13 +116,17 @@ function stakeBounds(sum,stake){
   return {step,max,value:Math.max(1,Math.min(stake,max))};
 }
 
-function renderTicketBar({round,picks,stake,credits,fmt}){
+function renderTicketBar({round,picks,stake,credits,fmt,standalone=false}){
   const sum=slipSummary(round,picks,stake,credits);
   const {max,value}=stakeBounds(sum,stake);
   const saved=!!round.slip&&!sum.dirty;
   const unavailable=sum.status==='Non ancora aperta',preview=round.preview===true;
   const adjust=!sum.closed&&!sum.fixedStake&&!preview;
   const quick=[10,25,50,'Max'];
+  const action=standalone?`<div class="ticket-actions">
+    ${ticketExitButton()}
+    <button type="button" class="ticket-save" id="save-slip" ${sum.canSave&&!saved?'':'disabled'}>${sum.closed?'Chiusa':saved?'Confermata ✓':unavailable||preview?'Non ancora aperta':'Conferma'}</button>
+  </div>`:'';
   return `<div class="v2-slipbar ticket-summary">
     <div class="ticket-totals"><span>${sum.count} ${sum.count===1?'selezione':'selezioni'}${sum.odds===null?'':' · quota '+ticketQuote.format(sum.odds)}</span>
       ${sum.closed?'':`<span>Punti max <b>${sum.maximumPoints===null?'—':fmt(sum.maximumPoints)}</b></span>
@@ -135,15 +139,19 @@ function renderTicketBar({round,picks,stake,credits,fmt}){
         ${quick.map(n=>`<button type="button" data-ticket-stake="${n}" ${n==='Max'?max<1?'disabled':'':n>max?'disabled':''}>${n}</button>`).join('')}
         <input id="stake" type="hidden" min="1" max="${Math.max(1,max)}" value="${value}">`:''}
     </div><small class="ticket-reserve">Riserva obbligatoria: ${fmt(sum.reserve)} cr</small>`}
-    ${sum.closed?`<button type="button" class="ticket-save" disabled><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Chiusa</button>`:
+    ${standalone?action:sum.closed?`<button type="button" class="ticket-save" disabled><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Chiusa</button>`:
       saved?`<button type="button" class="ticket-save is-done" id="save-slip" data-ticket-edit>Confermata ✓ · Modifica</button>`:
       `<button type="button" class="ticket-save" id="save-slip" ${sum.canSave?'':'disabled'}>${preview||unavailable&&!sum.canSave?'Non ancora aperta':'Salva schedina'+(sum.pointsOnly?'':' · '+fmt(stake)+' cr')}</button>`}
   </div>`;
 }
 
+export function ticketExitButton(){
+  return '<button type="button" class="ticket-exit" data-screen-back data-bar-ticket-exit>Esci</button>';
+}
+
 export function patchSlipBar(bar,options){
   if(!bar)return;
-  const html=renderTicketBar(options);
+  const html=renderTicketBar({...options,standalone:!!bar.closest('[data-ticket-standalone]')});
   const template=bar.ownerDocument.createElement('template');template.innerHTML=html;
   patchRegion(bar,html);
   const input=bar.querySelector('#stake'),fresh=template.content.querySelector('#stake');
@@ -164,7 +172,7 @@ export function tickSlipEventClocks(root=globalThis.document,now=Date.now()){
 export function patchSlipV2(root,options){
  const current=root.querySelector('.v2-slip');if(!current||current.dataset.slipRound!==String(options.round?.id||''))return false;
  const barTicket=current.classList.contains('bar-ticket');
- const doc=current.ownerDocument,template=doc.createElement('template');template.innerHTML=renderSlipV2({...options,barTicket});
+ const doc=current.ownerDocument,template=doc.createElement('template');template.innerHTML=renderSlipV2({...options,barTicket,standalone:current.hasAttribute('data-ticket-standalone')});
  const fresh=template.content.querySelector('.v2-slip'),bar=root.querySelector('.v2-slipbar'),nextBar=template.content.querySelector('.v2-slipbar');
  const rows=[...current.querySelectorAll('[data-match-card]')],nextRows=[...fresh.querySelectorAll('[data-match-card]')],byId=new Map(rows.map(row=>[row.dataset.matchCard,row]));
  if(rows.length!==nextRows.length||nextRows.some(row=>!byId.has(row.dataset.matchCard))||!!bar!==!!nextBar)return false;
@@ -177,7 +185,8 @@ export function patchSlipV2(root,options){
   else if(extra)extra.remove();else if(nextExtra)odds.after(nextExtra);
  }
  if(barTicket){
-  patchRegion(current.querySelector('[data-ticket-count]'),fresh.querySelector('[data-ticket-count]').outerHTML);
+  const nextCount=fresh.querySelector('[data-ticket-count]');
+  if(nextCount)patchRegion(current.querySelector('[data-ticket-count]'),nextCount.outerHTML);
   const dialog=current.querySelector('.ticket-markets'),nextDialog=fresh.querySelector('.ticket-markets');
   if(dialog&&nextDialog)patchRegion(dialog.querySelector('.ticket-sheet'),nextDialog.querySelector('.ticket-sheet').outerHTML);
   else if(dialog){

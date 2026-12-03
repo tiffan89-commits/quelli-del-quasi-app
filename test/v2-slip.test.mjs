@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {totalOdds,renderSlipV2,bindSlipV2} from '../public/src/v2/slip-v2.mjs';
+import {totalOdds,renderSlipV2,bindSlipV2,patchSlipV2} from '../public/src/v2/slip-v2.mjs';
 import {patchSlipResults} from '../public/src/slip-results.mjs';
 import {QUOTA_SCORING} from '../public/scoring.mjs';
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
@@ -102,6 +102,21 @@ test('an unpriced preview allows local picks but blocks confirmation and removes
  const standard=parseHTML(renderSlipV2({...options,round:r})).document;
  assert.equal(standard.querySelectorAll('[data-pick]:not([disabled])').length,0);
  assert.equal(standard.querySelector('#save-slip'),null);
+});
+
+test('standalone Bar ticket has one action row and keeps it when the live patch updates the odds',()=>{
+ const r=round(),opts={round:r,picks:{1:'1',2:'1',3:'1'},stake:1,credits:500,esc,fmt:String,date:String};
+ const {document}=parseHTML(renderSlipV2({...opts,barTicket:true,standalone:true}));
+ assert.equal(document.querySelector('[data-ticket-count]'),null);
+ assert.equal(document.querySelector('[data-bar-ticket-exit]').textContent,'Esci');
+ assert.equal(document.querySelector('#save-slip').textContent,'Conferma');
+ assert.equal(document.querySelector('#save-slip').hasAttribute('disabled'),false);
+ r.slip={picks:opts.picks,stake:1};
+ assert.equal(patchSlipV2(document,opts),true);
+ assert.equal(document.querySelector('#save-slip').textContent,'Confermata ✓');
+ assert.equal(document.querySelector('#save-slip').hasAttribute('disabled'),true);
+ assert.equal(document.querySelectorAll('[data-bar-ticket-exit]').length,1);
+ assert.ok(parseHTML(renderSlipV2({...opts,barTicket:true})).document.querySelector('[data-ticket-count]'));
 });
 
 test('priced slips show only odds and keep the accepted quote on a closed slip',()=>{

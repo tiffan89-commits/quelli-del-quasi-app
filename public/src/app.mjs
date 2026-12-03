@@ -33,7 +33,7 @@ import {createLiveChannel,requestJson,mergeLiveSnapshot,patchRegion} from "./liv
 import {withButtonFeedback} from './action-feedback.mjs';
 import {mountFootballMatch,updateFootballMatch} from './live-match-view.mjs';
 import {clubShirt} from './club-crest.mjs';
-import { renderSlipV2, patchSlipV2, patchSlipBar, bindSlipV2 } from "./v2/slip-v2.mjs";
+import { renderSlipV2, patchSlipV2, patchSlipBar, bindSlipV2, ticketExitButton } from "./v2/slip-v2.mjs";
 import { quasiScene, bindQuasiZoom } from "./quasi-scene.mjs";
 import {barSlipCard,barSlipStub,barVerdictPatch,correctCount} from "./bar-slips.mjs";
 import {verdictSlips,verdictStandings,trackVerdictMovement} from "./verdict-standings.mjs";
@@ -135,6 +135,9 @@ let state = { user: null, leagues: [] },
 let rankingScope = "league",
   verdictFlipped = false,
   activeMatchId = null;
+let barTicketConfirmed=false,barTicketExitPending=false;
+let barTicketPane='schedina',barTicketScroll=0;
+const BAR_TICKET_PANES=[['schedina','Schedina'],['campionato','Campionato'],['calendario','Calendario']];
 let releaseVerdictCard,verdictMovement;
 let authMode = initialPublicMode&&initialPublicMode!=='demo'?initialPublicMode:v2Invite ? "register" : "login",
   authMessage = "",
@@ -300,7 +303,7 @@ function openChatNotification(id){
 }
 let barDemo=null,initialViewReady=Promise.resolve();
 async function prepareDemo(){const session=(await import('./demo-session.mjs')).getDemoSession();await session.ready;barDemo=session.bar;state=structuredClone(barDemo.state);if(!state.leagues.some(l=>l.id===leagueId))leagueId=state.leagues[0].id;return session;}
-async function openBarDemo(target={}){await prepareDemo();await loadAppStyles();if(target?.page==='logout'){await returnToLanding();return;}leaveFanta();leagueId=target?.league||leagueId;page=target?.page==='barleague'?'barleague':target?.page==='invita'?'impostazioni':barPageFor(target);sourceScope=target?.sourceScope||'seriea';selectedRoundId=target?.round||null;hydrateDraft();render();writeAppRoute({mode:'bar',page:page==='lega'?'oggi':page,league:leagueId});}
+async function openBarDemo(target={}){await prepareDemo();await loadAppStyles();if(target?.page==='logout'){await returnToLanding();return;}leaveFanta();leagueId=target?.league||leagueId;page=target?.page==='barleague'?'barleague':target?.page==='invita'?'impostazioni':barPageFor(target);sourceScope=target?.sourceScope||'seriea';resetBarTicket(ticketPaneFor(target));selectedRoundId=target?.round||null;hydrateDraft();render();writeAppRoute({mode:'bar',page:page==='lega'?'oggi':page,section:page==='schedina'?ticketSection():null,league:leagueId});}
 const accountAttempts=new Map();
 async function api(path, data, options = {}) {
   if(barDemo&&state.user?.demo){const result=await barDemo.api(path,data);return options.meta?{data:result,etag:null}:result;}
@@ -365,10 +368,19 @@ function me() {
     capital: wallet.credits + committed,
   };
 }
-const barRoutePages={solleciti:'solleciti',seriea:'seriea',partecipanti:'partecipanti',oggi:'lega',schedina:'schedina',verdetto:'verdetto',classifica:'classifiche',quasi:'quasi',profilo:'profilo',impostazioni:'impostazioni',regolamento:'regolamento',admin:'admin',lega:'barleague'};
-const barPageFor=route=>route?.page==='calendario'||route?.page==='classifica'&&route.section==='calendario'?'calendario':
+const barRoutePages={solleciti:'solleciti',partecipanti:'partecipanti',oggi:'lega',schedina:'schedina',verdetto:'verdetto',classifica:'classifiche',quasi:'quasi',profilo:'profilo',impostazioni:'impostazioni',regolamento:'regolamento',admin:'admin',lega:'barleague'};
+function ticketPaneFor(route){
+ if(route?.page==='seriea'||route?.page==='schedina'&&route.section==='campionato')return 'campionato';
+ if(route?.page==='calendario'||['classifica','schedina'].includes(route?.page)&&route.section==='calendario')return 'calendario';
+ return 'schedina';
+}
+const barPageFor=route=>ticketPaneFor(route)!=='schedina'?'schedina':
  route?.page==='join-code'?'join-league':isLeagueEntryPage(route?.page)?route.page:barRoutePages[route?.page]||'lega';
 const barCalendar={openRound:null,calendarScroll:null};
+function resetBarTicket(pane='schedina'){
+ barTicketPane=pane;barTicketScroll=0;barCalendar.openRound=null;barCalendar.calendarScroll=null;
+}
+const ticketSection=()=>barTicketPane==='schedina'?null:barTicketPane;
 const deletedLeagues=new Set();
 let leagueRefreshQueued=false,leagueWorkspaceView=null,presidentOperation=null,presidentNative=null;
 let finishSnapshotRefresh=null,activeSnapshotRefresh=null;
@@ -464,9 +476,9 @@ async function refresh(reset = false) {
     const previousChat=new Map(previousLeagues.map(l=>[l.id,l.chat]));
     if(previousUser===next.user?.id)for(const league of next.leagues)if(previousChat.has(league.id))league.chat=mergeChatSummary(previousChat.get(league.id),league.chat);
     state = next;for(const league of state.leagues)for(const round of league.rounds||[])round.publicChoicesAvailable=!!round.closed&&Array.isArray(round.publicSlips);sportsFeedBlockedUntil=0;
-    if(state.user&&state.user.id!==previousUser){const route=readAppRoute();pendingAppRoute=null;try{sessionStorage.removeItem(submissionRouteKey);}catch{}page=route?.mode==='bar'?barPageFor(route):'lega';selectedRoundId=null;presidentOperation=page==='admin'?route?.section:null;if(state.leagues.some(l=>l.id===route?.league))leagueId=route.league;if(route?.mode==='bar'&&route.round&&L()?.rounds.some(r=>r.id===route.round))selectedRoundId=route.round;}
+    if(state.user&&state.user.id!==previousUser){const route=readAppRoute();pendingAppRoute=null;try{sessionStorage.removeItem(submissionRouteKey);}catch{}page=route?.mode==='bar'?barPageFor(route):'lega';resetBarTicket(ticketPaneFor(route));selectedRoundId=null;presidentOperation=page==='admin'?route?.section:null;if(state.leagues.some(l=>l.id===route?.league))leagueId=route.league;if(route?.mode==='bar'&&route.round&&L()?.rounds.some(r=>r.id===route.round))selectedRoundId=route.round;}
     if(requestedSlip&&state.leagues.some(l=>l.id===requestedSlip)){
-      leagueId=requestedSlip;const round=L().rounds.find(r=>r.id===requestedSlipRound);page='schedina';if(round){sourceScope=sourceOf(round);competitionScope=round.competitionKey||null;selectedRoundId=round.id;}
+      leagueId=requestedSlip;const round=L().rounds.find(r=>r.id===requestedSlipRound);page='schedina';resetBarTicket();if(round){sourceScope=sourceOf(round);competitionScope=round.competitionKey||null;selectedRoundId=round.id;}
       requestedSlip=null;requestedSlipRound=null;const params=new URLSearchParams(location.search);params.delete('slip');params.delete('round');window.history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
     }
     const invite=state.user?.emailVerified&&!state.user.demo?pendingInvite():null;
@@ -674,12 +686,22 @@ function shell(content) {
   return renderLeagueChip(l,user.id,esc,fmt,barModeSwitch())+content+renderTabBar(tabForPage(page),{verdictLabel:barVerdictLabel()});
 }
 function barTicketPage(l, r, m) {
-  return `<header class="bar-slip-top" data-os-header>
-    <button class="secondary screen-back" type="button" data-screen-back data-bar-page="lega" aria-label="Chiudi la schedina e torna a Oggi">×</button>
+  const personal=barTicketPane==='schedina';
+  const header=`<header class="bar-slip-top" data-os-header>
     <div><h1>La mia schedina</h1><p>${esc(l.name)}</p></div>
-  </header>`+renderSlipV2({round:r,picks,stake,credits:m.credits,openMatch:activeMarketId,esc,fmt,date,
-    barTicket:true,roundPicker:r?roundSelector(l,r):'',
-    conflictNotice:draftConflict?'<div class="notice"><b>La schedina è stata aggiornata da un altro dispositivo.</b><p>Puoi tenere la versione salvata oppure recuperare la bozza locale e rivederla.</p><button class="secondary" id="keep-server">Tieni quella salvata</button> <button class="secondary" id="recover-draft">Recupera la bozza</button></div>':''});
+    ${personal&&r?roundSelector(l,r):''}
+  </header>
+  <div class="bar-ticket-tabs classification-tabs" data-os-header role="group" aria-label="Schede della schedina">
+    ${BAR_TICKET_PANES.map(([id,label])=>`<button type="button" data-bar-ticket-pane="${id}" aria-pressed="${barTicketPane===id}" ${busy?'disabled':''}>${label}</button>`).join('')}
+  </div>`;
+  if(!personal){
+    const content=barTicketPane==='campionato'?serieATable():`<div class="fanta-calendar-scroll bar-seriea-calendar">${serieACalendar(state.calendar,barCalendar)}</div>`;
+    return header+`<section class="bar-ticket-reference" data-bar-ticket-reference>${content}</section>
+    <div class="ticket-actions ticket-actions-reference">${ticketExitButton()}</div>`;
+  }
+  return header+renderSlipV2({round:r,picks,stake,credits:m.credits,openMatch:activeMarketId,esc,fmt,date,
+    barTicket:true,standalone:true,
+    conflictNotice:draftConflict?'<div class="notice"><b>La schedina è stata aggiornata da un altro dispositivo.</b><p>Puoi tenere la versione salvata oppure recuperare la bozza locale e rivederla.</p><button class="secondary" id="keep-server">Tieni quella salvata</button> <button class="secondary" id="recover-draft">Recupera la bozza</button></div>':''})+(r?'':'<div class="ticket-actions ticket-actions-empty">'+ticketExitButton()+'</div>');
 }
 function barVerdictPage(l,r) {
   return verdictView({league:l,source:sourceScope,competitionKey:competitionScope,round:r,rounds:r?availableRounds():[],
@@ -729,6 +751,8 @@ function render() {
   const l = L(),
     r = R(),
     m = me();
+  const priorTicket=page==='schedina'&&barTicketPane==='schedina'?$('.bar-slip-screen [data-ticket-standalone]'):null;
+  if(priorTicket&&priorTicket.dataset.slipRound===r?.id)barTicketScroll=priorTicket.querySelector('.ticket-matches').scrollTop;
   if(page==='profilo'&&(state.user.emailVerified||state.user.demo)){page='impostazioni';presidentGroup='account';}
   const content =
     isLeagueEntryPage(page) ? renderLeagueEntry({page,verified:state.user.emailVerified||state.user.demo,league:l})
@@ -740,8 +764,6 @@ function render() {
         ? presidentPanel({mode:'bar',title:'Impostazioni',open:presidentGroup,back:l?'data-bar-page="barleague"':'data-page="lega"',footer:settingsFooter(),groups:accountGroups()})
         : l&&!barAccessible(l,state.user.id)&&!['barleague','partecipanti','admin'].includes(page)
         ? '<section class="card empty" data-os-flow><h1>Il Bar è in pausa</h1><p>Il presidente ha disattivato il Bar per questa lega.</p></section>'
-        : page === "seriea"
-        ? classificationTabs('seriea')+serieATable()
         : page === "altri"
           ? otherSlips(l, r)
           : page === "regolamento"
@@ -752,20 +774,18 @@ function render() {
               : page === "schedina" ? barTicketPage(l,r,m)
                 : page === "verdetto" ? barVerdictPage(l,r)
                 : page === "classifiche"
-                  ? classificationTabs('classifiche')+ranking(l)
+                  ? ranking(l)
                   : page === "admin"
                       ? leagueAdmin(l)
                     : page === "solleciti" && l.admin===state.user.id
                       ? barReminderPage(l)
                     : page === "lega"
                       ? settings(l, r)
-                      : page === "calendario"
-                        ? classificationTabs('calendario')+`<div class="fanta-calendar-scroll bar-seriea-calendar" data-os-content data-os-flow>${serieACalendar(state.calendar,barCalendar)}</div>`
-                        : settings(l, r);
+                      : settings(l, r);
   document.body.dataset.gameMode='bar';
   applyLeagueTheme(l,'bar');
   $("#app").innerHTML = shell(
-    '<main'+(page==='schedina'&&l&&(state.user.emailVerified||state.user.demo)?' class="bar-slip-screen"':'')+(!l||isLeagueEntryPage(page)||['admin','lega','impostazioni','seriea','classifiche','quasi','solleciti'].includes(page)?' data-os-flow':'')+'><div id="connection-status" class="notice connection-status" role="status" hidden></div>' +
+    '<main'+(page==='schedina'&&l&&(state.user.emailVerified||state.user.demo)?' class="bar-slip-screen"':'')+(!l||isLeagueEntryPage(page)||['admin','lega','impostazioni','classifiche','quasi','solleciti'].includes(page)?' data-os-flow':'')+'><div id="connection-status" class="notice connection-status" role="status" hidden></div>' +
       content +
       '<p id="live-channel-status" class="live-channel-status tiny muted" role="status" aria-live="polite"></p></main>',
   );
@@ -782,7 +802,9 @@ function render() {
   const directory=$('[data-league-directory]');
   if(directory)void bindLeagueDirectory(directory,{api,onJoined:enterAccessLeague,onSupport:openLeagueAccessSupport})();
   bindPresidentPanel($('#app'));
-  bindScreenBack($('#app > main'));
+  const main=$('#app > main');
+  if(main?.classList.contains('bar-slip-screen'))bindBarTicketPanes(main);
+  else bindScreenBack(main);
   const presidentWizard=$('.president-workspace');
   if(presidentWizard){
     bindPresidentOperations(presidentWizard,l);
@@ -1201,6 +1223,30 @@ function updateSlipUI() {
       ? "Bozza non salvata: lo spazio del dispositivo non è disponibile."
       : "La bozza resta su questo dispositivo. Partecipa solo la schedina confermata.";
 }
+function barTicketHasChanges(){
+  const round=R();
+  return !!round&&!editingClosed(round)&&(!!draftConflict||slipSummary(round,picks,stake).dirty);
+}
+function closeBarTicket(){
+  const previous=readAppRoute(history.state?.qdqPreviousRoute||'');
+  if(previous?.mode==='bar'&&previous.page==='oggi'&&(!previous.league||previous.league===L()?.id)){
+    history.back();
+  }else navigatePage('lega',{replace:true});
+}
+async function requestBarTicketExit(){
+  if(busy||barTicketExitPending)return;
+  if(!barTicketHasChanges()){closeBarTicket();return;}
+  barTicketExitPending=true;
+  const key=viewKey;
+  try{
+    if(!await askConfirmation({title:'Uscire dalla schedina?',message:'Le modifiche non salvate andranno perse.',
+      cancelLabel:'Resta qui',confirmLabel:'Esci senza salvare',danger:true}))return;
+    if(page!=='schedina'||viewKey!==key)return;
+    try{localStorage.removeItem(key);}catch{}
+    hydrateDraft();
+    closeBarTicket();
+  }finally{barTicketExitPending=false;}
+}
 async function saveCurrentSlip() {
   const r=R(),summary=slipSummary(r,picks,stake,me().credits);
   if(busy||offline||draftConflict||!summary.canSave)
@@ -1217,21 +1263,33 @@ async function saveCurrentSlip() {
   updateSlipUI();
   try {
     const result=await api("slip",payload);
-    notify("Schedina ricevuta ✓ · aggiorniamo il saldo");
     try {
       localStorage.removeItem(key);
     } catch {}
-    const ok=applyAcknowledgedSlip(result)?(markPublicSlipChoices(),hydrateDraft(),render(),true):Array.isArray(result?.state?.leagues)||Array.isArray(result?.leagues)?(state=result.state||result,markPublicSlipChoices(),render(),true):await refresh(true);
+    let ok=applyAcknowledgedSlip(result);
+    if(!ok&&(Array.isArray(result?.state?.leagues)||Array.isArray(result?.leagues))){
+      state=result.state||result;
+      ok=true;
+    }
+    if(ok){markPublicSlipChoices();hydrateDraft();}
+    else ok=await refresh(true);
+    barTicketConfirmed=ok;
+    if(ok&&page==='schedina')refreshBarTicket?.();
     notify(
       ok
-        ? "Schedina confermata. Ora puoi iniziare a dubitare."
+        ? "Schedina confermata ✓"
         : "Invio riuscito. Ricarica per verificare lo stato aggiornato.",
     );
+    if(ok&&page==='schedina'&&L()?.id===payload.league&&R()?.id===payload.round){
+      await new Promise(resolve=>setTimeout(resolve,700));
+      if(page==='schedina'&&L()?.id===payload.league&&R()?.id===payload.round)closeBarTicket();
+    }
   } catch (e) {
     notify(e.message);
     if (e.status === 409) await refresh(true);
   } finally {
     busy = false;
+    barTicketConfirmed=false;
     updateSlipUI();
   }
 }
@@ -1261,18 +1319,9 @@ function quasiPage(league){
  <div class="bar-quasi-page" data-os-content data-os-flow>${quasiPane==='mine'?nicknameNotice(state.user)+'<div id="league-objectives">'+achievementBoard(league,esc,'seriea',null,{calendar:state.calendar})+'</div>'+rewardsView(state.user):rosterView(league,state.user.id)}</div>`;
 }
 function setBarRanking(metric){
- if(metric==='league'){if(page!=='seriea')void navigatePage('seriea');return;}
- if(metric==='calendar'){if(page!=='calendario')void navigatePage('calendario');return;}
- const changed=tab!==metric;tab=metric;
- if(page!=='classifiche')void navigatePage('classifiche');else if(changed)render();
+ if(!['points','credits'].includes(metric)||tab===metric)return;
+ tab=metric;render();
 }
-function stepBarRanking(direction){
- const order=['points','credits','league','calendar'];
- const active=page==='calendario'?'calendar':page==='seriea'?'league':tab;
- const target=order[order.indexOf(active)+direction];
- if(target)setBarRanking(target);
-}
-function classificationTabs(active){return `<div class="classification-tabs" data-os-header role="group" aria-label="Classifica e calendario">${[['classifiche','Del Bar'],['seriea','Campionato'],['calendario','Calendario']].map(([target,title])=>`<button type="button" data-page="${target}" aria-pressed="${target===active}">${title}</button>`).join('')}</div>`;}
 function ranking(l){return playerRanking(l,'seriea',tab,state.user,esc,fmt);}
 function adminBudget() { return ""; }
 function profile({embedded=false}={}) {
@@ -1312,18 +1361,21 @@ function bindObjectives(){
 function bindDashboard() {
   const dashboard=$('#league-dashboard');
   if(dashboard)dashboard.onclick=e=>{
-    if(e.target.closest('[data-dashboard-calendar]')){void navigatePage('calendario');return;}
+    if(e.target.closest('[data-dashboard-calendar]')){openDashboardSlip(null,'calendario');return;}
     const story=e.target.closest('[data-bar-story]');
     if(story){openHomeStory(story,{uid:state.user.id,mode:'bar',onAction:action=>openDashboardSlip(action.storySlip)});return;}
+    const verdict=e.target.closest('[data-dashboard-verdict]');
+    if(verdict){navigatePage('verdetto',{round:verdict.dataset.dashboardVerdict});return;}
     const slip=e.target.closest('[data-dashboard-slip]');
     if(slip)openDashboardSlip(slip.dataset.dashboardSlip);
   };
   const changeSource=()=>{persistDraft();sourceScope='seriea';selectedRoundId=null;competitionScope=null;};
-  function openDashboardSlip(id){
+  function openDashboardSlip(id,pane='schedina'){
     const round=L()?.rounds.find(x=>x.id===id);if(round?.source==='fantacalcio'){openNativeSlips();return;}
     changeSource();
     if(round){sourceScope=sourceOf(round);selectedRoundId=round.id;competitionScope=round.competitionKey||null;}
-    page='schedina';writeAppRoute({mode:'bar',page:'schedina',league:L()?.id,round:selectedRoundId});hydrateDraft();render();window.scrollTo(0,0);
+    resetBarTicket(pane);
+    page='schedina';writeAppRoute({mode:'bar',page:'schedina',section:ticketSection(),league:L()?.id,round:selectedRoundId});hydrateDraft();render();window.scrollTo(0,0);
   }
   const avatar=$('[data-open-quasi-studio]');
   if(avatar)avatar.onclick=()=>{void openStudio();};
@@ -1450,6 +1502,28 @@ function regulation(l){
   <article class="card"><h3>Risultati</h3><p>Live, punti e crediti diventano definitivi dopo la conferma dei risultati. Le quote mancanti sono indicate con ?. Le giornate già liquidate conservano il loro punteggio.</p></article>
  </div>`;
 }
+function bindBarTicketPanes(main){
+  const list=main.querySelector('.ticket-matches');
+  if(list)list.scrollTop=barTicketScroll;
+  if(barTicketPane==='calendario')bindBarCalendar();
+  const selectPane=(next,focus=false)=>{
+    if(!next||next===barTicketPane||busy)return;
+    if(list)barTicketScroll=list.scrollTop;
+    barTicketPane=next;
+    writeAppRoute({mode:'bar',page:'schedina',section:ticketSection(),league:L()?.id,round:selectedRoundId},{replace:true});
+    render();
+    if(focus)$('[data-bar-ticket-pane="'+next+'"]')?.focus({preventScroll:true});
+  };
+  main.addEventListener('click',event=>{
+    if(event.target.closest('[data-bar-ticket-exit]')){void requestBarTicketExit();return;}
+    const button=event.target.closest('[data-bar-ticket-pane]');
+    if(button)selectPane(button.dataset.barTicketPane,true);
+  });
+  const step=direction=>selectPane(BAR_TICKET_PANES[BAR_TICKET_PANES.findIndex(([id])=>id===barTicketPane)+direction]?.[0]);
+  const canSwipe=event=>!event.target.closest('dialog,[data-os-header],.ticket-actions');
+  bindSwipeBack(main,()=>step(1),'left',canSwipe);
+  bindSwipeBack(main,()=>step(-1),'right',canSwipe);
+}
 function paintBarCalendar() {
   const track=$('.bar-seriea-calendar');
   if(track)patchRegion(track.firstElementChild,serieACalendar(state.calendar,barCalendar));
@@ -1471,18 +1545,18 @@ function bindBarCalendar() {
     current?.scrollIntoView({block:'nearest'});
   };
 }
-function navigatePage(next) {
+function navigatePage(next,{replace=false,round=null}={}) {
   if(next==='solleciti'&&L()?.admin!==state.user?.id)return;
   if(next==='admin'){if(page!=='admin')presidentNative=null;openPresidentOperation(null);return;}
   if(next===page)return;
   if(next==='quasi')quasiPane='mine';
-  if(next==='calendario'){barCalendar.openRound=null;barCalendar.calendarScroll=null;}
+  if(next==='schedina')resetBarTicket();
   presidentOperation=null;
   if(next!=='chat'&&chatOpen)closeLeagueChat();
   persistDraft();
-  if(next==='schedina'||next==='verdetto'){selectedRoundId=null;verdictFlipped=false;}
+  if(next==='schedina'||next==='verdetto'){selectedRoundId=round;verdictFlipped=false;}
   sourceScope='seriea';
-  writeAppRoute({mode:'bar',page:({lega:'oggi',classifiche:'classifica',calendario:'classifica',quasi:'quasi',profilo:'profilo',impostazioni:'impostazioni',regolamento:'regolamento',admin:'admin',barleague:'lega'})[next]||next,section:next==='calendario'?'calendario':null,league:L()?.id});
+  writeAppRoute({mode:'bar',page:({lega:'oggi',classifiche:'classifica',quasi:'quasi',profilo:'profilo',impostazioni:'impostazioni',regolamento:'regolamento',admin:'admin',barleague:'lega'})[next]||next,league:L()?.id,round},{replace});
   if (next === "chat") { openLeagueChat(); return; }
   page = next;
   if(inBarRounds())hydrateDraft();
@@ -1520,7 +1594,7 @@ function openBarTarget(target) {
     persistDraft();closeLeagueChat();
     const sheet=$('#v2-sheet-root');if(sheet){sheet.hidden=true;sheet.innerHTML='';}
   }
-  if(target?.page){page=target.page==='invita'?'impostazioni':target.page;writeAppRoute({mode:'bar',page:page==='lega'?'oggi':page==='barleague'?'lega':page,league:L()?.id});}
+  if(target?.page){page=target.page==='invita'?'impostazioni':target.page;if(page==='schedina')resetBarTicket(ticketPaneFor(target));writeAppRoute({mode:'bar',page:page==='lega'?'oggi':page==='barleague'?'lega':page,section:page==='schedina'?ticketSection():null,league:L()?.id,round:page==='schedina'?selectedRoundId:null});}
   render();window.scrollTo(0,0);liveChannel.wake();
   if(isLeagueEntryPage(page))document.querySelector('.league-entry h1')?.focus({preventScroll:true});
   if(target?.page==='invita')document.querySelector('[data-app-invite]')?.scrollIntoView({block:'start'});
@@ -1693,11 +1767,10 @@ function bind(l, r) {
     sourceScope=group?'fantacalcio':'seriea';competitionScope=group?.competitionKeys[0]||null;selectedRoundId=null;hydrateDraft();render();
   };
   document.querySelectorAll('[data-ranking-metric]').forEach(b=>b.onclick=()=>setBarRanking(b.dataset.rankingMetric));
-  if(['classifiche','seriea','calendario'].includes(page)){
+  if(page==='classifiche'){
    const main=$('#app main');
-   if(main){bindSwipeBack(main,()=>stepBarRanking(1),'right');bindSwipeBack(main,()=>stepBarRanking(-1),'left');}
+   if(main){bindSwipeBack(main,()=>setBarRanking('credits'),'left');bindSwipeBack(main,()=>setBarRanking('points'),'right');}
   }
-  if(page==='calendario')bindBarCalendar();
   if(page==='quasi'){
    document.querySelectorAll('[data-quasi-pane]').forEach(button=>button.onclick=()=>setQuasiPane(button.dataset.quasiPane));
    const main=$('#app main');
@@ -1740,6 +1813,7 @@ function bind(l, r) {
   );
   if ($("#round-switch"))
     $("#round-switch").onchange = async (e) => {
+      if(page==='schedina')barTicketScroll=0;
       selectedRoundId=e.target.value;verdictFlipped=false;writeAppRoute({mode:'bar',page,league:L()?.id,round:selectedRoundId},{replace:true});
       await refresh(true);
     };
@@ -1826,10 +1900,10 @@ function bind(l, r) {
 }
 function serieATable() {
   const t = state.standings;
-  if (!t) return '<div class="card">Classifica in aggiornamento.</div>';
+  if (!t) return '<div class="serie-standings"><p class="card">Classifica in aggiornamento.</p></div>';
   const columns=["#","Squadra","Pt","PG","V","N","P","GF","GS","DR"];
   const rows=t.rows.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"><td>${i+1}</td><td>${teamLabel(x.name,{fantasy:false})}</td><td><b class="green">${x.points}</b></td>${["played","won","drawn","lost","gf","gs","dr"].map(k=>`<td>${x[k]}</td>`).join('')}</tr>`).join('');
-  return `<h1 class="sr-only">Classifica del campionato</h1><div data-os-content data-os-flow class="serie-standings"><div class="serie-table-card"><table class="serie-table"><thead><tr>${columns.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  return `<div class="serie-standings"><h2 class="sr-only">Classifica del campionato</h2><div class="serie-table-card"><table class="serie-table"><thead><tr>${columns.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // Verdicts for the whole table arrive in one light request shared by both sides of every tile.
 const barVerdicts = new Map(),
@@ -2106,6 +2180,7 @@ function bindNew(l, r) {
   if ($("#round-switch"))
     $("#round-switch").onchange = (e) => {
       persistDraft();
+      if(page==='schedina')barTicketScroll=0;
       selectedRoundId=e.target.value;verdictFlipped=false;writeAppRoute({mode:'bar',page,league:L()?.id,round:selectedRoundId},{replace:true});
       hydrateDraft();
       render();
@@ -2145,9 +2220,10 @@ function bindNew(l, r) {
       const save=bar?.querySelector("#save-slip");
       if(!save)return;
       save.disabled=save.disabled||busy||offline||!!draftConflict;
-      if(busy){save.textContent="Salvataggio in corso…";save.setAttribute("aria-busy","true");}
+      if(busy){save.textContent=barTicketConfirmed?"Confermata ✓":"Salvataggio in corso…";save.setAttribute("aria-busy",String(!barTicketConfirmed));}
       else save.removeAttribute("aria-busy");
       if(busy)bar.querySelectorAll("#stake,[data-stake-step],[data-ticket-stake]").forEach(control=>control.disabled=true);
+      document.querySelectorAll(".bar-slip-screen [data-bar-ticket-exit],.bar-slip-top .quasi-select-button,[data-bar-ticket-pane]").forEach(control=>control.disabled=busy);
     };
     const redrawChoices=(fromLive=false)=>{
       const round=R();
@@ -2373,7 +2449,7 @@ if ("serviceWorker" in navigator)
       persistDraft();closeLeagueChat();leaveFanta();leagueId=e.data.league;
       const round=L().rounds.find(r=>r.id===e.data.round);
       sourceScope=round?sourceOf(round):'seriea';competitionScope=round?.competitionKey||null;selectedRoundId=round?.id||null;
-      page='schedina';writeAppRoute({mode:'bar',page,league:leagueId,round:selectedRoundId});
+      page='schedina';resetBarTicket();writeAppRoute({mode:'bar',page,league:leagueId,round:selectedRoundId});
       hydrateDraft();render();window.scrollTo(0,0);return;
     }
     if(e.data?.type==='open-league-access'){if(state.user)void refresh(true);return;}
@@ -2439,7 +2515,10 @@ function applyLive(data){
     const template=document.createElement('template');template.innerHTML=ranking(L());
     const current=$('main .card'),fresh=template.content.querySelector('.card');if(current&&fresh)patchRegion(current,fresh.outerHTML);
   }
-  if(page==='calendario')paintBarCalendar();
+  if(page==='schedina'&&barTicketPane==='calendario')paintBarCalendar();
+  if(page==='schedina'&&barTicketPane==='campionato'&&data.standings){
+    patchRegion($('[data-bar-ticket-reference]')?.firstElementChild,serieATable());
+  }
   const dialog=$('#match-page-root');if(dialog?.open){
     const m=matches.find(m=>m.id===dialog.dataset.match);if(m){
       const fantasyRound=L().rounds.find(r=>sourceOf(r)==='fantacalcio'&&r.matches.some(x=>x.id===m.id));
@@ -2528,7 +2607,16 @@ setInterval(() => {
 
 
 window.addEventListener("pagehide", persistDraft);
-window.addEventListener('popstate',()=>{const route=readAppRoute();if(!state.user)return;if(!route){if(page==='schedina')navigatePage('lega');return;}persistDraft();if(route.mode==='fanta'){if(!state.leagues.length){reconcileLeagueSelection();render();return;}void enterFanta($('#app'),{user:state.user,barLeagues:state.leagues,slipServices:nativeSlipServices(),onBar:openBarTarget,initialTab:route.page,leagueId:route.league,force:route.section==='studio'});return;}leaveFanta();page=barPageFor(route);presidentOperation=page==='admin'?route.section:null;if(state.leagues.some(l=>l.id===route.league))leagueId=route.league;sourceScope='seriea';selectedRoundId=route.round&&L()?.rounds.some(r=>r.id===route.round)?route.round:null;verdictFlipped=false;hydrateDraft();render();});
+window.addEventListener('popstate',()=>{const route=readAppRoute();if(!state.user)return;
+ if(page==='schedina'&&!(route?.mode==='bar'&&route.page==='schedina'&&(!route.league||route.league===L()?.id))&&(busy||barTicketHasChanges())){
+   writeAppRoute({mode:'bar',page:'schedina',section:ticketSection(),league:L()?.id,round:selectedRoundId});
+   void requestBarTicketExit();
+   return;
+ }
+ if(!route){if(page==='schedina')navigatePage('lega');return;}persistDraft();if(route.mode==='fanta'){if(!state.leagues.length){reconcileLeagueSelection();render();return;}void enterFanta($('#app'),{user:state.user,barLeagues:state.leagues,slipServices:nativeSlipServices(),onBar:openBarTarget,initialTab:route.page,leagueId:route.league,force:route.section==='studio'});return;}leaveFanta();const next=barPageFor(route);if(next==='schedina'){
+  const pane=ticketPaneFor(route);
+  if(page!=='schedina'||route.league&&L()?.id!==route.league)resetBarTicket(pane);else barTicketPane=pane;
+ }page=next;presidentOperation=page==='admin'?route.section:null;if(state.leagues.some(l=>l.id===route.league))leagueId=route.league;sourceScope='seriea';selectedRoundId=route.round&&L()?.rounds.some(r=>r.id===route.round)?route.round:null;verdictFlipped=false;hydrateDraft();render();});
 // Formations remain a stable DB snapshot. The live channel patches only scores,
 // events and small numeric regions, never formations, accordions or portraits.
 
