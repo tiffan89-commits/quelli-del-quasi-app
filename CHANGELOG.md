@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.51.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.50.1...v0.51.0) (2026-12-03)
+
+
+### Features
+
+* riunisci schedine del Bar e Verdetto live ([6e8f143](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/6e8f14310ec2d766a4ea523ca8acdb088ed269fd))
+
 ## [0.50.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.50.0...v0.50.1) (2026-12-02)
 
 
