@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.53.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.53.0...v0.53.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* apri cartoline e albo del Bar in pannelli dal basso ([1ef70b1](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/1ef70b1dfe620dbaae6c742d4752dab703d77163))
+
 ## [0.53.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.52.2...v0.53.0) (2026-12-03)
 
 
