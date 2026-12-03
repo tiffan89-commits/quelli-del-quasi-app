@@ -7,15 +7,13 @@ export const TABS=[{id:'verdetto',label:'Verdetto',icon:'<path d="M8 21h8m-4-5v5
 export const PAGE_TO_TAB = {
   lega: 'oggi',
   verdetto: 'verdetto',
-  calendario: 'classifica',
-  seriea: 'seriea',
   altri: 'fanta',
   classifiche: 'lega', quasi: 'lega', chat: 'lega', regolamento: 'lega', admin: 'lega',
   fantaquasi: 'fanta',
   profilo: 'io',
 };
 
-export function tabForPage(page){if(page==='impostazioni')return 'legainfo';if(page==='admin')return 'legainfo';return ({lega:'oggi',verdetto:'verdetto',altri:'verdetto',calendario:'classifica',seriea:'classifica',classifiche:'classifica',quasi:'quasi',barleague:'legainfo',partecipanti:'legainfo',regolamento:'legainfo',profilo:'profilo'})[page]||'oggi';}
+export function tabForPage(page){if(page==='impostazioni')return 'legainfo';if(page==='admin')return 'legainfo';return ({lega:'oggi',verdetto:'verdetto',altri:'verdetto',classifiche:'classifica',quasi:'quasi',barleague:'legainfo',partecipanti:'legainfo',regolamento:'legainfo',profilo:'profilo'})[page]||'oggi';}
 export function defaultSource(){return 'seriea';}
 export function routeForTab(tab){return {page:({oggi:'lega',verdetto:'verdetto',classifica:'classifiche',quasi:'quasi',legainfo:'barleague',profilo:'profilo'})[tab]||'lega',sourceScope:'seriea'};}
 export function renderTabBar(active, { hasFanta = true, verdictLabel = 'Verdetto' } = {}) {
