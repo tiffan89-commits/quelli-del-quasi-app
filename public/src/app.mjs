@@ -35,7 +35,9 @@ import {mountFootballMatch,updateFootballMatch} from './live-match-view.mjs';
 import {clubShirt} from './club-crest.mjs';
 import { renderSlipV2, patchSlipV2, patchSlipBar, bindSlipV2 } from "./v2/slip-v2.mjs";
 import { quasiScene, bindQuasiZoom } from "./quasi-scene.mjs";
-import {barSlipsView,barVerdictPatch,barProfileView,bindBarSlipPages} from "./bar-slips.mjs";
+import {barSlipCard,barSlipStub,barVerdictPatch,barProfileView,correctCount} from "./bar-slips.mjs";
+import {verdictSlips,verdictStandings,trackVerdictMovement} from "./verdict-standings.mjs";
+import {openSiteOverlay} from "./site-overlay.mjs";
 import { renderTabBar, bindTabBar, tabForPage, routeForTab, defaultSource } from "./v2/tabs.mjs";
 import { renderLeagueChip, bindLeagueSwitcher, fantaHomeStatus } from "./v2/league-switcher.mjs";
 import { showLanding, hideLanding, markSession, pendingInvite, clearPendingInvite } from "./v2/landing.mjs";
@@ -134,7 +136,7 @@ let rankingScope = "league",
   slipScope = "mine",
   verdictFlipped = false,
   activeMatchId = null;
-let releaseVerdictCard;
+let releaseVerdictCard,verdictMovement;
 let authMode = initialPublicMode&&initialPublicMode!=='demo'?initialPublicMode:v2Invite ? "register" : "login",
   authMessage = "",
   accountToken = "",
@@ -319,7 +321,7 @@ function fantasyAvailable(l = L()) {
 }
 let displayedSlipRoundId=null;
 let activeMarketId=null,refreshBarTicket=null;
-const publicSlipView=()=>slipScope==='bar'||slipScope==='community';
+const publicSlipView=()=>slipScope==='community';
 function availableRounds() {
  const all=(L()?.rounds||[]).filter(r=>!r.archived&&sourceOf(r)===sourceScope&&(sourceScope!=='fantacalcio'||!competitionScope||r.competitionKey===competitionScope));
  const now=Date.now();
@@ -332,7 +334,8 @@ function availableRounds() {
 
 function R() {
   const rounds = availableRounds();
-  const round=rounds.find(r=>r.id===selectedRoundId)||defaultSlipRound(rounds,Date.now(),state.calendar);
+  const round=rounds.find(r=>r.id===selectedRoundId)||
+    (publicSlipView()?rounds.findLast(r=>r.closed||r.settled):null)||defaultSlipRound(rounds,Date.now(),state.calendar);
   const league=L();
   if(round){
     round.stakeReserve=slipCreditReserve(round,league.rounds,league,state.user?.id);
@@ -694,12 +697,12 @@ function slipsPage(l, r, m) {
           .join("") +
         "</select></label>"
       : "";
+  const verdictLabel=slipScope==='community'&&r?.closed&&!r.settled?'Verdetto parziale':'Verdetto';
   const tabs =
     '<div class="slip-section-buttons" data-os-header aria-label="Le Schedine">' +
     [
       ["mine", "La mia schedina", "La mia"],
-      ["bar", "Le schedine del Bar", "Del Bar"],
-      ["community", "Il verdetto", "Verdetto"],
+      ["community", verdictLabel, verdictLabel],
     ]
       .map(
         ([id, t, short]) =>
@@ -718,12 +721,10 @@ function slipsPage(l, r, m) {
   const body =
     slipScope === "community"
       ? verdictView({league:l,source:sourceScope,competitionKey:competitionScope,round:r,rounds:r?availableRounds():[],
-          flipped:verdictFlipped,userId:state.user.id,esc,fmt})
+          flipped:verdictFlipped,userId:state.user.id,standings:liveVerdictStandings(l,r),esc,fmt})
       : sourceScope === "fantacalcio" && !r
         ? fantasyEmpty(l)
-        : slipScope === "bar"
-          ? otherSlips(l, r)
-          : renderSlipV2({ round: r, picks, stake, credits: m.credits, openMatch: activeMarketId, esc, fmt, date,
+        : renderSlipV2({ round: r, picks, stake, credits: m.credits, openMatch: activeMarketId, esc, fmt, date,
             barTicket: true, roundPicker: r ? roundSelector(l,r) : '',
             conflictNotice: draftConflict ? '<div class="notice"><b>La schedina è stata aggiornata da un altro dispositivo.</b><p>Puoi tenere la versione salvata oppure recuperare la bozza locale e rivederla.</p><button class="secondary" id="keep-server">Tieni quella salvata</button> <button class="secondary" id="recover-draft">Recupera la bozza</button></div>' : '' });
   return (
@@ -1723,7 +1724,7 @@ function bind(l, r) {
         persistDraft();selectedRoundId=r?.id||null;slipScope = b.dataset.slipScope;
         if(slipScope==='community'){
           verdictFlipped=false;
-          if(!r?.settled)selectedRoundId=availableRounds().findLast(round=>round.settled)?.id??selectedRoundId;
+          if(!r?.closed&&!r?.settled)selectedRoundId=null;
         }
         hydrateDraft();
         render();
@@ -1735,6 +1736,10 @@ function bind(l, r) {
   if(verdictContent){
     releaseVerdictCard=bindVerdictCard(verdictContent,flipped=>{verdictFlipped=flipped;});
     $('[data-open-verdict-honours]').onclick=()=>$('[data-verdict-honours]').showModal();
+    verdictContent.addEventListener('click',event=>{
+      const button=event.target.closest('[data-verdict-slip]');
+      if(button)openVerdictSlip(button,l,r);
+    });
   }
   if ($("#open-studio")) $("#open-studio").onclick = openStudio;
   document.querySelectorAll("[data-ranking]").forEach(
@@ -1744,12 +1749,6 @@ function bind(l, r) {
         render();
       }),
   );
-  document
-    .querySelectorAll("[data-analyze]")
-    .forEach(
-      (b) =>
-        (b.onclick = () => flipAnalysis(b)),
-    );
   if($('#ranking-select'))$('#ranking-select').onchange=e=>{
     persistDraft();rankingScope=e.target.value;
     const group=L().fantasyRanking?.groups?.find(g=>'bet:'+g.key===rankingScope);
@@ -1767,9 +1766,8 @@ function bind(l, r) {
    if(main){bindSwipeBack(main,()=>setQuasiPane(quasiPane==='mine'?'league':'mine'),'left');bindSwipeBack(main,()=>setQuasiPane(quasiPane==='mine'?'league':'mine'),'right');}
   }
   if($('#ranking-metric'))$('#ranking-metric').onchange=e=>{tab=e.target.value;render();};
-  bindBarSlips();
   document
-    .querySelectorAll("[data-detail]")
+    .querySelectorAll("#app [data-detail]")
     .forEach((b) => (b.onclick = () => openMatch(b.dataset.detail,false,b)));
   document.querySelectorAll("[data-page]").forEach(
     (b) =>
@@ -1895,11 +1893,6 @@ function serieATable() {
   const rows=t.rows.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"><td>${i+1}</td><td>${teamLabel(x.name,{fantasy:false})}</td><td><b class="green">${x.points}</b></td>${["played","won","drawn","lost","gf","gs","dr"].map(k=>`<td>${x[k]}</td>`).join('')}</tr>`).join('');
   return `<h1 class="sr-only">Classifica del campionato</h1><div data-os-content data-os-flow class="serie-standings"><div class="serie-table-card"><table class="serie-table"><thead><tr>${columns.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
-function otherSlips(l, r) {
-  if (!l || !r)
-    return '<div class="card">Entra in una lega per consultare le schedine.</div>';
-  return barSlipsView({ l, r, uid: state.user.id, fmt, rounds: availableRounds(), sourceOf });
-}
 // Verdicts for the whole table arrive in one light request shared by both sides of every tile.
 const barVerdicts = new Map(),
   barVerdictPending = new Map();
@@ -1923,26 +1916,43 @@ function loadBarVerdicts(r) {
     );
   return barVerdictPending.get(key);
 }
-function bindBarSlips() {
-  const root = document.querySelector(".bar-table:not(.verdict-table)"),
-    l = L(),
-    r = R();
-  bindBarSlipPages(root);
-  if (!root || !l || !r?.closed) return;
-  root.querySelectorAll("[data-quasi-member]").forEach((button) => {
-    const member = l.members.find((m) => m.uid === button.dataset.quasiMember);
-    if (member) bindQuasiZoom(button, member);
+const verdictArchive=(league,round)=>sourceOf(round)==='fantacalcio'?league.community?.competitions?.[round?.competitionKey]:league.community?.seriea;
+const getVerdictSlips=(league,round)=>verdictSlips(verdictArchive(league,round),round);
+function liveVerdictStandings(league,round){
+  if(!round?.closed||round.settled)return;
+  const rows=verdictStandings(verdictArchive(league,round),round,league.members);
+  verdictMovement=trackVerdictMovement(verdictMovement,league.id+':'+round.id,rows);
+  return verdictMovement.changes?rows.map(row=>({...row,change:verdictMovement.changes.get(row.uid)||0})):rows;
+}
+function openVerdictSlip(button,l,r){
+  if(!r)return;
+  const slips=getVerdictSlips(l,r),uid=button.dataset.verdictSlip,slip=slips.find(x=>x.uid===uid);
+  if(!slip?.picks)return;
+  const member=l.members.find(m=>m.uid===uid);
+  const name=member?.name||'Giocatore';
+  const analyzable=!r.pointsOnly&&sourceOf(r)!=='fantacalcio';
+  const right=correctCount(r,slip);
+  const crown=slips.length>2&&r.matches.every(m=>m.void||m.status==='FT')&&right>0&&slips.every(s=>correctCount(r,s)<=right);
+  const d=document.createElement('dialog');
+  d.className='v2-sheet verdict-slip-sheet';
+  Object.assign(d.dataset,{league:l.id,round:r.id,uid});
+  d.setAttribute('aria-label','Schedina di '+name);
+  d.innerHTML=`<div class="v2-sheet-handle" data-sheet-grip aria-hidden="true"></div>
+    <div class="verdict-slip-head"><h2>Schedina</h2><button class="secondary" type="button" aria-label="Chiudi schedina" data-verdict-close autofocus>×</button></div>
+    <div class="verdict-slip-body" data-overlay-scroll>${barSlipCard({l,r,slip,me:uid===state.user.id,fmt,analyzable,crown})}</div>`;
+  const close=openSiteOverlay(d,button);
+  d.querySelector('[data-verdict-close]').onclick=close;
+  d.addEventListener('click',event=>{
+    const detail=event.target.closest('[data-detail]');
+    if(detail){close();void openMatch(detail.dataset.detail,false,button);}
+    const analysis=event.target.closest('[data-analyze]');
+    if(analysis)void flipAnalysis(analysis);
   });
-  if (r.pointsOnly || sourceOf(r) === "fantacalcio") return;
-  const round = r.id;
-  loadBarVerdicts(r)
-    .then((players) => {
-      if (R()?.id === round) barVerdictPatch(document.querySelector(".bar-table"), players);
-    })
-    .catch(() => {
-      document.querySelectorAll('[data-bar-quip]').forEach(q=>{q.hidden=true;});
-      document.querySelectorAll("[data-bar-archetype]").forEach((q) => (q.textContent = ""));
-    });
+  if(member)bindQuasiZoom(d.querySelector('[data-quasi-member]'),member);
+  if(analyzable)loadBarVerdicts(r).then(players=>{if(d.open)barVerdictPatch(d,players);}).catch(()=>{
+    d.querySelector('[data-bar-quip]').hidden=true;
+    d.querySelector('[data-bar-archetype]').textContent='';
+  });
 }
 async function flipAnalysis(button) {
   const flipped=button.getAttribute('aria-pressed')==='true';
@@ -1957,7 +1967,7 @@ async function flipAnalysis(button) {
       a = players.find((x) => x.uid === uid);
     if (!a) throw new Error("Nessun profilo disponibile per questa giornata");
     const member = l.members.find((m) => m.uid === uid) || {},
-      slip = (r.publicSlips || []).find((x) => x.uid === uid);
+      slip = getVerdictSlips(l,r).find((x) => x.uid === uid);
     back.innerHTML = barProfileView(a, { name: member.name || "Giocatore", avatar: member.avatar, slip, round:r, fmt });
     bindQuasiZoom(back.querySelector('.bar-dossier-quasi'), { ...member, name: member.name || 'Giocatore' });
     back.dataset.profileState='ready';
@@ -2478,11 +2488,12 @@ function applyLive(data){
   const slipPage=page==='schedina'&&!preferredFanta();
   const selectorState=()=>JSON.stringify(availableRounds().map(round=>[round.id,roundAvailability(round)]));
   const previousRound=slipPage?R():null;
-  const previous=slipPage?{id:previousRound?.id,settled:previousRound?.settled,options:selectorState()}:null;
+  const previous=slipPage?{id:previousRound?.id,closed:previousRound?.closed,settled:previousRound?.settled,options:selectorState()}:null;
   mergeLiveSnapshot(state,data);
   if(preferredFanta())return;
   const round=R();
-  if(previous&&!busy&&!draftConflict&&(round?.id!==previous.id||selectorState()!==previous.options||slipScope==='community'&&round?.settled!==previous.settled)){
+  if(previous&&!busy&&!draftConflict&&(round?.id!==previous.id||selectorState()!==previous.options||
+     publicSlipView()&&(round?.settled!==previous.settled||round?.closed!==previous.closed))){
     if(round?.id!==previous.id)hydrateDraft();
     render();
   }
@@ -2491,9 +2502,19 @@ function applyLive(data){
     if($('.bar-ticket')&&!busy&&!offline&&!draftConflict)refreshBarTicket?.();
     patchSlipResults($('#app'),round,picks,isClosed(round));
     const standings=$('.verdict-ranking');
-    if(standings&&round.settled&&data.rounds?.some(incoming=>incoming.id===round.id&&incoming.publicSlips)){
-      patchRegion(standings,verdictRanking({league:L(),source:sourceScope,competitionKey:competitionScope,round,userId:state.user.id,esc,fmt}));
+    if(standings&&round.closed){
+      const league=L();
+      patchRegion(standings,verdictRanking({league,source:sourceScope,competitionKey:competitionScope,round,userId:state.user.id,
+        standings:liveVerdictStandings(league,round),esc,fmt}));
     }
+  }
+  const sheet=$('.verdict-slip-sheet[open]');
+  if(sheet&&sheet.dataset.league===data.league){
+    const l=L(),viewed=l.rounds.find(item=>item.id===sheet.dataset.round);
+    const slip=viewed&&getVerdictSlips(l,viewed).find(item=>item.uid===sheet.dataset.uid);
+    if(slip)patchRegion(sheet.querySelector('.verdict-slip-body .bar-stub'),
+      barSlipStub(viewed,slip,fmt,l.members.find(m=>m.uid===slip.uid)?.name||'Giocatore'));
+    else sheet.close();
   }
   const matches=[...(L().rounds||[]),...(state.calendar?.rounds||[])].flatMap(r=>r.matches);
   const credit=$('.v2-credits b');if(credit){const value=fmt(me()?.credits||0);if(credit.textContent!==value)credit.textContent=value;}

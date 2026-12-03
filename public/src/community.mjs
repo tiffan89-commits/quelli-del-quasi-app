@@ -1,6 +1,6 @@
 import {quasiHomeBackdrop,quasiMascot} from './quasi-scene.mjs';
 import {barBetTiles,barRoundHeader} from './bar-slips.mjs';
-import {rankingRow} from './bar-fanta-rankings.mjs';
+import {verdictStandings} from './verdict-standings.mjs';
 import {esc} from './fanta/formato.mjs';
 import {predictionStatus} from '../prediction.mjs';
 import {isClosed} from './slip-state.mjs';
@@ -20,30 +20,36 @@ function settledPlayers(data,round){
  });
 }
 
-export function verdictRanking({league,source,competitionKey,round,userId,esc,fmt}){
+export function verdictRanking({league,source,competitionKey,round,userId,standings,esc,fmt}){
  const heading='<h2>Classifica punti di giornata</h2>';
- if(!round?.settled)return `<section class="verdict-ranking">${heading}<div class="verdict-sheet ranking-rows"><p class="muted">La classifica arriva dopo i risultati della giornata.</p></div></section>`;
  const data=source==='fantacalcio'?league.community?.competitions?.[competitionKey]:league.community?.seriea;
- const published=data?.history?.find(h=>h.id===round.id)?.players;
- const scores=(published?.length?published:round.publicSlips?.filter(s=>s.pointsSettled||s.settled))||[];
- const members=new Map(league.members.map(m=>[m.uid,m]));
- const players=scores
-  .filter(s=>Number.isFinite(s.points))
-  .map(s=>{
-   const member=members.get(s.uid);
-   return {uid:s.uid,points:s.points,name:member?.name||'Giocatore',username:member?.username};
-  })
-  .sort((a,b)=>b.points-a.points||(a.username||a.name).localeCompare(b.username||b.name,'it'));
- let rank=0;
- const rows=players.map((p,i)=>{
-  if(i===0||p.points!==players[i-1].points)rank=i+1;
-  return rankingRow({uid:p.uid,name:p.name,rank,value:p.points,unit:'pt',isMe:p.uid===userId},esc,fmt);
+ const players=standings??verdictStandings(data,round,league.members);
+ const started=round?.settled||round?.closed;
+ const rows=players.map(p=>{
+  const picks=p.segments.filter(segment=>segment.selected).length;
+  const correct=p.segments.filter(segment=>segment.state==='yes').length;
+  const direction=p.change>0?'up':p.change<0?'down':'';
+  const difference=Math.abs(p.change);
+  const description=`${p.change>0?'Sale':'Scende'} di ${difference} ${difference===1?'posizione':'posizioni'}`;
+  const tag=p.ticket?'button':'div';
+  return `<div class="verdict-standing${p.uid===userId?' is-me':''}" data-ranking-user="${esc(p.uid)}" data-place="${p.rank}">
+   <${tag} ${p.ticket?`type="button" id="verdict-slip-${esc(p.uid)}" data-verdict-slip="${esc(p.uid)}"`:''} class="verdict-standing-line">
+    <b class="verdict-position">${p.rank}</b>
+    <span class="verdict-standing-player">
+     <span class="verdict-standing-name">${esc(p.name)}${p.uid===userId?' <span class="pill">TU</span>':''}</span>
+     <span class="bar-home-segments" style="--segments:${Math.max(1,p.segments.length)}" aria-label="${correct} ${correct===1?'pronostico corretto':'pronostici corretti'} su ${picks}">${p.segments.map(segment=>`<i class="is-${segment.state}${segment.live?' is-live':''}" title="${esc(segment.label)}" aria-hidden="true"></i>`).join('')}</span>
+    </span>
+    <span class="verdict-standing-score"><b>${fmt(p.points)} <small>pt</small></b><small>${correct}/${picks}${direction?` <span class="verdict-move ${direction}" aria-label="${description}" title="${description}">${p.change>0?'↑':'↓'}${difference}</span>`:''}</small></span>
+    ${p.ticket?'<span class="verdict-standing-open" aria-hidden="true">›</span>':''}
+   </${tag}>
+  </div>`;
  }).join('');
- return `<section class="verdict-ranking">${heading}<div class="verdict-sheet ranking-rows">${rows||'<p class="muted">Nessuna schedina salvata per questa giornata.</p>'}</div></section>`;
+ const state=!started?'':round.settled?(players.some(player=>player.change)?'Sorpassi finali':''):'Parziale';
+ return `<section class="verdict-ranking"><div class="verdict-ranking-heading">${heading}${state?`<small class="verdict-stage${round.settled?'':' is-live'}"${round.settled?' title="Confronto con la classifica dopo il primo gruppo di partite"':''}>${state}</small>`:''}</div><div class="verdict-sheet">${rows||`<p class="muted">${started?'Nessuna schedina salvata per questa giornata.':'Le schedine e la classifica si aprono al calcio d’inizio della prima partita.'}</p>`}</div></section>`;
 }
 
-export function verdictView({league,source,competitionKey,round,rounds,flipped,userId,esc,fmt}){
- const front=verdictRanking({league,source,competitionKey,round,userId,esc,fmt});
+export function verdictView({league,source,competitionKey,round,rounds,flipped,userId,standings,esc,fmt}){
+ const front=verdictRanking({league,source,competitionKey,round,userId,standings,esc,fmt});
  const back=communityView(league,source,esc,fmt,competitionKey,round);
  return `<section class="bar-table verdict-table" aria-label="Verdetto di giornata">
   ${round?barRoundHeader(rounds,round.id):''}
@@ -92,7 +98,7 @@ export function bindVerdictCard(content,onFlip){
  previous.onclick=()=>step(-1);
  next.onclick=()=>step(1);
  for(const sheet of card.querySelectorAll('.verdict-sheet'))sheet.addEventListener('scroll',sync,{passive:true});
- const gestureAllowed=e=>!e.target.closest('button,a,summary');
+ const gestureAllowed=e=>!e.target.closest('button:not([data-verdict-slip]),a,summary');
  bindSwipeBack(content,()=>step(-1,true),'right',gestureAllowed);
  bindSwipeBack(content,()=>step(1,true),'left',gestureAllowed);
  const resize=new ResizeObserver(sync);

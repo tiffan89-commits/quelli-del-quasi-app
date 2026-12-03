@@ -48,7 +48,8 @@ test('estimates favour the team in form and preserve book prices, then the socke
  assert.equal(patchQuote(priced,{'1':book}).odds['1'],book.value);
 
  const previous={number:12,matches:[{id:'last',status:'LIVE'}]};
- const next={id:'r13',number:13,league:'l',kickoff:start,matches:[{...fixture}],slips:[]};
+ const slip={uid:'u',picks:{next:'1'},stake:1,acceptedOdds:{next:2.5},pointTerms:{next:{correct:2.5,wrong:0}},voidPicks:[]};
+ const next={id:'r13',number:13,league:'l',kickoff:start,matches:[{...fixture}],slips:[slip]};
  const league={id:'l',admin:'admin',members:[{uid:'u',credits:5}],rounds:[next]};
  const client={leagues:[league],calendar:{rounds:[previous,{number:13,matches:[{...fixture}]}]}};
  assert.equal(slipWaitingForPrevious(next,client.calendar.rounds,now),true);
@@ -57,11 +58,16 @@ test('estimates favour the team in form and preserve book prices, then the socke
   {number:13,matches:[{...fixture,...priced}]},
  ]}}};
  const event=liveSnapshot(server,{id:'u',emailVerified:true},'l');
+ assert.equal(event.rounds[0].publicSlips,undefined);
  assert.equal(event.rounds[0].matches[0].oddsEstimated['1'],true);
  assert.equal(event.rounds[0].matches[0].frozen,undefined);
  mergeLiveSnapshot(client,event);
  assert.equal(slipWaitingForPrevious(next,client.calendar.rounds,now),false);
  assert.equal(roundAvailability(next,now),'aperta');
+ t.mock.timers.setTime(Date.parse(start));
+ const started=liveSnapshot(server,{id:'u',emailVerified:true},'l');
+ assert.deepEqual(started.rounds[0].publicSlips[0].acceptedOdds,slip.acceptedOdds);
+ assert.deepEqual(started.rounds[0].publicSlips[0].pointTerms,slip.pointTerms);
 });
 
 test('cards only infer accumulated suspensions from complete records and collapse duplicate reds',()=>{
