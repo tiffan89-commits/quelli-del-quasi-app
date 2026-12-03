@@ -35,7 +35,7 @@ import {mountFootballMatch,updateFootballMatch} from './live-match-view.mjs';
 import {clubShirt} from './club-crest.mjs';
 import { renderSlipV2, patchSlipV2, patchSlipBar, bindSlipV2 } from "./v2/slip-v2.mjs";
 import { quasiScene, bindQuasiZoom } from "./quasi-scene.mjs";
-import {barSlipCard,barSlipStub,barVerdictPatch,barProfileView,correctCount} from "./bar-slips.mjs";
+import {barSlipCard,barSlipStub,barVerdictPatch,correctCount} from "./bar-slips.mjs";
 import {verdictSlips,verdictStandings,trackVerdictMovement} from "./verdict-standings.mjs";
 import {openSiteOverlay} from "./site-overlay.mjs";
 import { renderTabBar, bindTabBar, tabForPage, routeForTab, defaultSource } from "./v2/tabs.mjs";
@@ -56,7 +56,7 @@ const initialPublicMode=Object.keys(PUBLIC_AUTH_HASHES).find(k=>PUBLIC_AUTH_HASH
 let v2Invite = pendingInvite(), landingDismissed = !!v2Invite||!!initialPublicMode, forceDemo = initialPublicMode==='demo';
 let initialDemoRequested=initialPublicMode==='demo';
 import {inlineResultView,patchSlipResults} from './slip-results.mjs';
-import {bindLineupPitch,setPitchFlip} from './lineup-pitch.mjs';
+import {bindLineupPitch} from './lineup-pitch.mjs';
 let studioModule;const loadStudio=()=>studioModule??=import('./quasi-studio.mjs');
 window.addEventListener?.('quasi:idle',()=>{if(state.user&&!studioModule)loadStudio().catch(()=>{studioModule=null;});});
 
@@ -1939,42 +1939,18 @@ function openVerdictSlip(button,l,r){
   d.setAttribute('aria-label','Schedina di '+name);
   d.innerHTML=`<div class="v2-sheet-handle" data-sheet-grip aria-hidden="true"></div>
     <div class="verdict-slip-head"><h2>Schedina</h2><button class="secondary" type="button" aria-label="Chiudi schedina" data-verdict-close autofocus>×</button></div>
-    <div class="verdict-slip-body" data-overlay-scroll>${barSlipCard({l,r,slip,me:uid===state.user.id,fmt,analyzable,crown})}</div>`;
+    <div class="verdict-slip-body" data-overlay-scroll>${barSlipCard({l,r,slip,me:uid===state.user.id,fmt,analyzable,showProfile:false,crown})}</div>`;
   const close=openSiteOverlay(d,button);
   d.querySelector('[data-verdict-close]').onclick=close;
   d.addEventListener('click',event=>{
     const detail=event.target.closest('[data-detail]');
     if(detail){close();void openMatch(detail.dataset.detail,false,button);}
-    const analysis=event.target.closest('[data-analyze]');
-    if(analysis)void flipAnalysis(analysis);
   });
   if(member)bindQuasiZoom(d.querySelector('[data-quasi-member]'),member);
   if(analyzable)loadBarVerdicts(r).then(players=>{if(d.open)barVerdictPatch(d,players);}).catch(()=>{
     d.querySelector('[data-bar-quip]').hidden=true;
     d.querySelector('[data-bar-archetype]').textContent='';
   });
-}
-async function flipAnalysis(button) {
-  const flipped=button.getAttribute('aria-pressed')==='true';
-  setPitchFlip(button,!flipped);
-  const back=button.closest('.bar-tile').querySelector('[data-bar-profile]');
-  if(flipped||back.dataset.profileState==='ready'||back.dataset.profileState==='loading')return;
-  const l=L(),uid=button.dataset.analyze,r=l?.rounds?.find(x=>x.id===button.dataset.round)||R();
-  back.dataset.profileState='loading';
-  back.innerHTML='<p role="status">Caricamento…</p>';
-  try {
-    const players = await loadBarVerdicts(r),
-      a = players.find((x) => x.uid === uid);
-    if (!a) throw new Error("Nessun profilo disponibile per questa giornata");
-    const member = l.members.find((m) => m.uid === uid) || {},
-      slip = getVerdictSlips(l,r).find((x) => x.uid === uid);
-    back.innerHTML = barProfileView(a, { name: member.name || "Giocatore", avatar: member.avatar, slip, round:r, fmt });
-    bindQuasiZoom(back.querySelector('.bar-dossier-quasi'), { ...member, name: member.name || 'Giocatore' });
-    back.dataset.profileState='ready';
-  } catch (e) {
-    back.innerHTML = `<p class="muted">${esc(e.message)}</p>`;
-    back.dataset.profileState='error';
-  }
 }
 const detailCache=new Map(),detailPending=new Map();
 async function matchSnapshot(match,round=null){
