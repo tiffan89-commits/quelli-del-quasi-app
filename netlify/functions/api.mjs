@@ -18,6 +18,7 @@ import {sqlPlayerStore,memoryPlayerStore} from '../../lib/player-store.mjs';
 import {enrichLineupPortraits,enrichFantasyPortraits} from '../../lib/player-media.mjs';
 import {publicLineups} from '../../lib/lineup-consensus.mjs';
 import {compactClientState} from '../../lib/client-snapshot.mjs';
+import {readSerieATeam} from '../../lib/operations/seriea-team-form.mjs';
 import {REWARD_SLOTS,rewardById} from '../../public/src/reward-catalog.mjs';
 import {disableEmailReminders} from '../../lib/reminder-email.mjs';
 import {
@@ -149,6 +150,7 @@ export function createApi({
   playerStore,
   insightService,
   participantsReader=readLeagueParticipants,
+  serieATeamReader=readSerieATeam,
 } = {}) {
   baseRead??=baseTransact===transaction?readSnapshot:baseTransact;
   chatTransact??=baseTransact===transaction?chatTransaction:baseTransact;
@@ -323,6 +325,15 @@ export function createApi({
           const keys=["id","status","score","liveScore","clock","phase","officialConfirmed","void","clockUpdatedAt","scoreUpdatedAt"];
           return {league:l.id,round:r.id,matches:r.matches.map(m=>Object.fromEntries(keys.map(k=>[k,m[k]??null])))};
         },{kind:'results',league:url.searchParams.get('league'),competition:url.searchParams.get('round')});return reply(data);
+      }
+      if(route==='seriea-team'&&req.method==='GET'){
+        await read(s=>{const u=userFor(s,token);if(!u||(!u.demo&&!u.emailVerified)||u.adminOnly)fail('Accedi con il tuo account di gioco',401);},
+          {kind:'player-auth',tokenHash:sha(token||'')});
+        const team=url.searchParams.get('team')?.trim();
+        if(!team||team.length>60)fail('Squadra non valida',400);
+        const result=await serieATeamReader(team,{season:Number(env.FANTA_SEASON||2026)});
+        if(!result)fail('Squadra non trovata',404);
+        return reply(result);
       }
       if(route==='match'&&req.method==='GET'){
         const data=await read(s=>{const u=userFor(s,token);if(!u||(!u.demo&&!u.emailVerified)||u.adminOnly)fail('Accedi con il tuo account di gioco',401);
