@@ -16,6 +16,8 @@
 .bar-id{min-width:0;padding-right:34px}
 .bar-id h3{margin:0;font:700 23px/1 'Barlow Condensed',sans-serif;overflow-wrap:anywhere}
 .bar-id h3 em{display:inline-block;vertical-align:3px;margin-left:6px;padding:2px 6px;border-radius:5px;background:var(--lime);color:#10200f;font:800 10px/1.2 sans-serif;letter-spacing:.06em;text-transform:uppercase;font-style:normal}
+.bar-pick-origin{display:inline-flex;flex:none;color:var(--mode-accent,var(--lime));white-space:nowrap}
+.bar-pick-origin svg{display:block;width:17px;height:17px}
 .bar-archetype{display:block;margin-top:4px;min-height:15px;font-size:12px;line-height:1.25;color:#f1dba8}
 .bar-name-line,.bar-dossier-identity{display:flex;align-items:center;gap:5px;min-width:0}
 .bar-risk-badge{display:inline-block;flex:none;white-space:nowrap;padding:2px 5px;border-radius:999px;background:hsl(var(--risk-hue) 32% 16%);color:hsl(var(--risk-hue) 86% 76%);font-size:10px;font-weight:750}
