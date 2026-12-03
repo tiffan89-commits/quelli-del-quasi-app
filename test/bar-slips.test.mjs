@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {barSlipsView,barProfileView,teamCode,pickCode,correctCount} from '../public/src/bar-slips.mjs';
+import {barSlipCard,barSlipsView,barProfileView,teamCode,pickCode,correctCount} from '../public/src/bar-slips.mjs';
 import {updatePlayerProfiles,analysisRoundSummary,analysisFor,previewRoundProfiles} from '../lib/player-analysis.mjs';
 const odds={'1':2,'X':3,'2':3.5,'1X':1.3,Goal:1.8};
 const fmt=n=>String(n);
@@ -23,6 +23,12 @@ test('bar view renders one compact tile per player with mini-slip and profile bu
  assert.match(html,/data-os-strip><div class="bar-slip-page"/);
  assert.equal((html.match(/pitch-flip-back" inert aria-hidden="true" data-bar-profile/g)||[]).length,2);
  assert.doesNotMatch(html,/data-analyze[^>]*>[^<]*<\/button>.*<h2/);
+});
+test('verdict popup card retains front analysis and picks without a profile flip',()=>{
+ const s=fixture(),r=s.rounds[0],l=s.leagues[0];
+ const html=barSlipCard({l,r,slip:r.publicSlips[0],me:true,fmt,analyzable:true,showProfile:false});
+ assert.match(html,/data-bar-risk/);assert.match(html,/data-bar-quip/);assert.match(html,/data-result-row/);
+ assert.doesNotMatch(html,/pitch-flip|data-analyze|data-bar-profile/);
 });
 test('fantasy rounds and open rounds get no profile button / no slips',()=>{
  const s=fixture(),r=s.rounds[0],l=s.leagues[0];

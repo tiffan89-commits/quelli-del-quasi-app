@@ -33,21 +33,31 @@ test('future closed or incorrectly settled placeholders never leak after the act
  const unavailable=round(12,{kickoff:'2026-11-13T19:45Z',matches:[]});
  assert.deepEqual(selectableSlipRounds([past,{...open,closed:true},unavailable,round(13,{kickoff:'2026-11-20T19:45Z'})],Date.parse(open.kickoff)).map(r=>r.number),[10,11]);
 });
-test('entering Bar slip starts on open round; pressing its active menu is a true no-op, preserving draft and scroll',()=>{
- let rendered=0,persisted=0,hydrated=0,scrolled=0;const ctx={chatOpen:false,page:'lega',selectedRoundId:'r10',slipScope:'bar',sourceScope:'seriea',dashboardSource:'seriea',L:()=>({id:'l'}),writeAppRoute:()=>{},persistDraft:()=>persisted++,hydrateDraft:()=>hydrated++,render:()=>rendered++,window:{scrollTo:()=>scrolled++}};
- vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('function navigatePage('),source.indexOf('\nfunction nativeSlipServices')),ctx);
- vm.runInContext("navigatePage('schedina')",ctx);assert.equal(ctx.selectedRoundId,null);assert.equal(ctx.slipScope,'mine');assert.equal(rendered,1);assert.equal(hydrated,1);
- const counts=[rendered,persisted,hydrated,scrolled];ctx.selectedRoundId='r10';vm.runInContext("navigatePage('schedina')",ctx);assert.equal(ctx.selectedRoundId,'r10');assert.deepEqual([rendered,persisted,hydrated,scrolled],counts);
+test('entering Verdetto clears the personal round selection and repeated taps keep the selected archive',()=>{
+ let rendered=0,persisted=0,hydrated=0,scrolled=0;
+ const ctx={chatOpen:false,page:'schedina',selectedRoundId:'r11',verdictFlipped:true,sourceScope:'seriea',
+  L:()=>({id:'l'}),writeAppRoute:()=>{},persistDraft:()=>persisted++,hydrateDraft:()=>hydrated++,render:()=>rendered++,window:{scrollTo:()=>scrolled++}};
+ vm.createContext(ctx);
+ vm.runInContext(source.slice(source.indexOf('const inBarRounds='),source.indexOf('function availableRounds()')),ctx);
+ vm.runInContext(source.slice(source.indexOf('function navigatePage('),source.indexOf('\nfunction nativeSlipServices')),ctx);
+ vm.runInContext("navigatePage('verdetto')",ctx);
+ assert.equal(ctx.selectedRoundId,null);assert.equal(ctx.verdictFlipped,false);assert.equal(rendered,1);assert.equal(hydrated,1);
+ const counts=[rendered,persisted,hydrated,scrolled];ctx.selectedRoundId='r10';
+ vm.runInContext("navigatePage('verdetto')",ctx);
+ assert.equal(ctx.selectedRoundId,'r10');assert.deepEqual([rendered,persisted,hydrated,scrolled],counts);
 });
-test('Bar keeps displayed historical round, but a future round leaves verdict free to select the latest started day',()=>{
- const {document}=parseHTML('<button data-slip-scope="mine"></button><button data-slip-scope="community"></button>');
- const ctx={document,$:selector=>document.querySelector(selector),r:past,selectedRoundId:null,slipScope:'mine',verdictFlipped:true,releaseVerdictCard:null,availableRounds:()=>[past,open],persistDraft:()=>{},hydrateDraft:()=>{},render:()=>{}};vm.createContext(ctx);
- const start=source.indexOf('  document.querySelectorAll("[data-slip-scope]")'),end=source.indexOf('  if ($("#open-studio"))',start);vm.runInContext(source.slice(start,end),ctx);
- for(const sub of ['community','mine']){document.querySelector(`[data-slip-scope="${sub}"]`).onclick();assert.equal(ctx.selectedRoundId,'r10');assert.equal(ctx.slipScope,sub);}
- ctx.r=open;ctx.verdictFlipped=true;
- document.querySelector('[data-slip-scope="community"]').onclick();
- assert.equal(ctx.selectedRoundId,null);
- assert.equal(ctx.verdictFlipped,false);
+test('Verdetto defaults to the latest started day while the personal ticket defaults to the open one',()=>{
+ const ctx={page:'verdetto',selectedRoundId:null,availableRounds:()=>[past,open],L:()=>({rounds:[past,open]}),
+  state:{},slipCreditReserve:()=>0,defaultSlipRound:rounds=>defaultSlipRound(rounds,now)};
+ vm.createContext(ctx);
+ vm.runInContext(source.slice(source.indexOf('const lastVerdictRound='),source.indexOf('function availableRounds()')),ctx);
+ vm.runInContext(source.slice(source.indexOf('function R()'),source.indexOf('function me()')),ctx);
+ assert.equal(ctx.R().id,'r10');
+ assert.equal(vm.runInContext('barVerdictLabel()',ctx),'Verdetto');
+ ctx.availableRounds=()=>[{...past,settled:false},open];
+ assert.equal(vm.runInContext('barVerdictLabel()',ctx),'Verdetto parziale');
+ ctx.page='schedina';
+ assert.equal(ctx.R().id,'r11');
 });
 test('Fanta subsections preserve old selection, re-entry resets to open and unknown future routes are ignored',()=>{
  const previous={location:globalThis.location,history:globalThis.history};globalThis.location={hash:'',pathname:'/',search:''};globalThis.history={pushState:(_,__,hash)=>{globalThis.location.hash=hash.slice(hash.indexOf('#'));}};
