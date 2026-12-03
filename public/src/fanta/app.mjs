@@ -2,6 +2,7 @@ import {presidentPanel,settingsFooter} from '../president-panel.mjs';
 import {readDateTime} from '../site-datetime.mjs';
 import {fantaPresidentTool,presidentBack} from '../president-workspace.mjs';
 import {bindPullDown,bindSwipeBack} from '../match-page.mjs';
+import {animatePaneChange} from '../pane-swipe.mjs';
 import {backButton,bindScreenBack} from '../back-navigation.mjs';
 import {patchRegion} from '../live-channel.mjs';
 import {placeAppFooter} from '../app-footer.mjs';
@@ -378,7 +379,7 @@ export function mountFanta(root, { api, bootstrap = null, demo = false, barLeagu
   }
 
   const teamSections=['formazione','rosa','calendario'];
-  function switchTeamSection(section){
+  function switchTeamSection(section,swipe=false){
     const sq=ui.squadra,step=teamSections.indexOf(section)-teamSections.indexOf(sq.sub);
     if(!step||!teamSections.includes(section))return;
     sq.sub=section;
@@ -389,13 +390,18 @@ export function mountFanta(root, { api, bootstrap = null, demo = false, barLeagu
     const template=document.createElement('template');
     template.innerHTML=renderSquadra(sq);
     const next=template.content.querySelector('[data-os-content]');
-    track.replaceWith(next);
-    squadra.querySelectorAll('[data-sq-sub]').forEach(button=>{
-      const active=button.dataset.sqSub===section;
-      button.classList.toggle('is-active',active);
-      button.setAttribute('aria-selected',String(active));
-    });
-    bindStyledSelects(next);
+    const show=()=>{
+      track.replaceWith(next);
+      squadra.querySelectorAll('[data-sq-sub]').forEach(button=>{
+        const active=button.dataset.sqSub===section;
+        button.classList.toggle('is-active',active);
+        button.setAttribute('aria-selected',String(active));
+      });
+      bindStyledSelects(next);
+      return next;
+    };
+    if(swipe){animatePaneChange(track,Math.sign(step),show);return;}
+    show();
     if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       next.animate?.([{transform:`translateX(${Math.sign(step)*24}px)`,opacity:.7},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'});
     }
@@ -614,7 +620,7 @@ export function mountFanta(root, { api, bootstrap = null, demo = false, barLeagu
     if(ui.tab==='oggi')hydrateHomeStories();
     const squadra=root.querySelector('.fanta-squadra');
     if(squadra){
-      const move=step=>{const next=teamSections[teamSections.indexOf(ui.squadra.sub)+step];if(next)switchTeamSection(next);};
+      const move=step=>{const next=teamSections[teamSections.indexOf(ui.squadra.sub)+step];if(next)switchTeamSection(next,true);};
       bindSwipeBack(squadra,()=>move(1),'left');
       bindSwipeBack(squadra,()=>move(-1));
     }

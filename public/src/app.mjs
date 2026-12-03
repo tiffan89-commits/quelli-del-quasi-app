@@ -1,5 +1,6 @@
 import {joinInvite} from './invite-join.mjs';
 import {bindSwipeBack,openMatchPage} from './match-page.mjs';
+import {animatePaneChange} from './pane-swipe.mjs';
 import {backButton,bindScreenBack} from './back-navigation.mjs';
 import {withMembershipProgress} from './membership-progress.mjs';
 import {bindSiteValidation} from './site-validation.mjs';
@@ -1536,27 +1537,10 @@ function bindBarTicketPanes(main){
   bindSwipeBack(main,()=>step(-1),'right',canSwipe);
 }
 function switchBarPane(selector,direction,change){
-  const outgoing=direction?$(selector):null;
-  if(!outgoing?.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches){change();return;}
-  const {left,top,width,height}=outgoing.getBoundingClientRect();
-  const tracks=[outgoing,...outgoing.querySelectorAll('.ticket-matches,.bar-ticket-reference,.bar-seriea-calendar')];
-  const positions=tracks.map(track=>track.scrollTop);
-  change();
-  const incoming=$(selector);
-  if(!incoming||incoming===outgoing||!width||!height)return;
-  const frame=document.createElement('div');
-  frame.className='bar-swipe-outgoing';
-  frame.inert=true;
-  frame.setAttribute('aria-hidden','true');
-  Object.assign(frame.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
-  incoming.parentElement.append(frame);
-  frame.append(outgoing);
-  tracks.forEach((track,index)=>{track.scrollTop=positions[index];});
-  const timing={duration:190,easing:'ease-out'};
-  const translate=amount=>'translateX('+amount+'%)';
-  incoming.animate([{transform:translate(direction*100)},{transform:translate(0)}],timing);
-  outgoing.animate([{transform:translate(0)},{transform:translate(-direction*100)}],timing)
-    .finished.then(()=>frame.remove(),()=>frame.remove());
+  animatePaneChange(direction?$(selector):null,direction,()=>{
+    change();
+    return direction?$(selector):null;
+  });
 }
 function paintBarCalendar() {
   const track=$('.bar-slip-stage>.bar-slip-panel .bar-seriea-calendar');

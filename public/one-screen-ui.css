@@ -744,8 +744,8 @@ body[data-game-mode] .bar-slip-top .quasi-select-button{
 .bar-slip-top .quasi-select-arrow{inset-inline-end:11px;width:7px;height:7px}
 .bar-slip-screen>.bar-ticket-tabs{flex:none;margin:8px 12px 4px;box-sizing:border-box}
 .bar-slip-stage,.bar-slip-panel{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden}
-.bar-swipe-outgoing{position:fixed;z-index:5;overflow:hidden;pointer-events:none}
-.bar-swipe-outgoing>:only-child{box-sizing:border-box;width:100%!important;height:100%!important;margin:0!important}
+.pane-swipe-outgoing{position:fixed;z-index:5;overflow:hidden;pointer-events:none}
+.pane-swipe-outgoing>:only-child{box-sizing:border-box;width:100%!important;height:100%!important;margin:0!important}
 .bar-ticket-tabs button{min-width:0;padding:4px 3px;font-size:clamp(12px,3.8vw,15px)}
 .bar-ticket-reference{
   flex:1;min-width:0;min-height:0;margin:6px 12px 0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
