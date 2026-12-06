@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.55.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.54.3...v0.55.0) (2026-12-06)
+
+
+### Features
+
+* add a floating team filter to the Bar calendar ([#192](https://github.com/tiffan89-commits/quelli-del-quasi-app/issues/192)) ([a2e8f0e](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/a2e8f0e722c5649d6e76d16898a2fa17586c5cea))
+
 ## [0.54.3](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.54.2...v0.54.3) (2026-12-06)
 
 
