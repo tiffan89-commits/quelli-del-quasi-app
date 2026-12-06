@@ -84,6 +84,7 @@ import {mergeChatSummary,paintChatBadges} from './chat-badges.mjs';
 let requestedSlip=new URLSearchParams(location.search).get('slip'),requestedSlipRound=new URLSearchParams(location.search).get('round');
 import {calendarMatchTab,serieACalendar} from './bar-calendar.mjs';
 import {openSerieATeamSheet} from './seriea-team-sheet.mjs';
+import {calculateSerieAStandings} from '../serie-a-standings.mjs';
 import {restoreRoundCalendarScroll} from './round-calendar.mjs';
 import { playerRanking, fantasyTableView } from "./bar-fanta-rankings.mjs";
 import {
@@ -331,8 +332,6 @@ let displayedSlipRoundId=null;
 let activeMarketId=null,refreshBarTicket=null;
 const inBarRounds=()=>page==='schedina'||page==='verdetto';
 const lastVerdictRound=rounds=>rounds.findLast(r=>r.closed||r.settled);
-const barVerdictLabel=()=>{const r=lastVerdictRound(availableRounds());return r&&!r.settled?'Verdetto parziale':'Verdetto';};
-function paintVerdictTab(){const label=$('[data-v2-tab="verdetto"] span');if(label){const value=barVerdictLabel();if(label.textContent!==value)label.textContent=value;}}
 function availableRounds() {
  const all=(L()?.rounds||[]).filter(r=>!r.archived&&sourceOf(r)===sourceScope&&(sourceScope!=='fantacalcio'||!competitionScope||r.competitionKey===competitionScope));
  const now=Date.now();
@@ -695,7 +694,7 @@ function shell(content) {
   }
   if(!user.emailVerified&&!user.demo)return content;
   if(page==='schedina')return content;
-  return renderLeagueChip(l,user.id,esc,fmt,barModeSwitch())+content+renderTabBar(tabForPage(page),{verdictLabel:barVerdictLabel()});
+  return renderLeagueChip(l,user.id,esc,fmt,barModeSwitch())+content+renderTabBar(tabForPage(page));
 }
 function barTicketPage(l, r, m) {
   const personal=barTicketPane==='schedina';
@@ -1541,8 +1540,8 @@ function bindBarTicketPanes(main){
     if(event.target.closest('[data-bar-ticket-return]')){selectPane('schedina',{focus:true});return;}
     const team=event.target.closest('[data-serie-team]');
     if(team){
-      const index=state.standings?.rows.findIndex(row=>row.name===team.dataset.serieTeam)??-1;
-      if(index>=0)openSerieATeamSheet(team,{...state.standings.rows[index],rank:index+1},
+      const rows=serieATableRows(),index=rows.findIndex(row=>row.name===team.dataset.serieTeam);
+      if(index>=0)openSerieATeamSheet(team,{...rows[index],rank:index+1},
         name=>api('seriea-team?'+new URLSearchParams({team:name})));
       return;
     }
@@ -1969,12 +1968,19 @@ function bind(l, r) {
       }
     };
 }
+function serieATableRows(){
+  const matches=(state.calendar?.rounds||[]).flatMap(round=>round.matches);
+  const {rows}=calculateSerieAStandings(matches,{includeLive:true});
+  return rows.length?rows:state.standings?.rows||[];
+}
 function serieATable() {
-  const t = state.standings;
-  if (!t) return '<div class="serie-standings"><p class="card">Classifica in aggiornamento.</p></div>';
+  const table=serieATableRows();
+  if (!table.length) return '<div class="serie-standings"><p class="card">Classifica in aggiornamento.</p></div>';
   const columns=["#","Squadra","Pt","PG","V","N","P","GF","GS","DR"];
-  const rows=t.rows.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"><td>${i+1}</td><th scope="row">
-   <button type="button" id="serie-team-${encodeURIComponent(x.name)}" data-serie-team="${esc(x.name)}" aria-haspopup="dialog" aria-label="Dettaglio ${esc(x.name)}">${teamLabel(x.name,{fantasy:false})}<span aria-hidden="true">›</span></button>
+  const rows=table.map((x,i)=>`<tr data-ranking-team="${esc(x.name)}"${x.live?' class="is-live"':''}><td>${i+1}</td><th scope="row">
+   <button type="button" id="serie-team-${encodeURIComponent(x.name)}" data-serie-team="${esc(x.name)}" aria-haspopup="dialog" aria-label="Dettaglio ${esc(x.name)}${x.live?', in diretta':''}">
+    <span class="serie-team-caption">${teamLabel(x.name,{fantasy:false})}${x.live?'<small class="serie-standings-live">LIVE</small>':''}</span><span aria-hidden="true">›</span>
+   </button>
   </th><td><b class="green">${x.points}</b></td>${["played","won","drawn","lost","gf","gs","dr"].map(k=>`<td>${x[k]}</td>`).join('')}</tr>`).join('');
   return `<div class="serie-standings"><h2 class="sr-only">Classifica del campionato</h2><div class="serie-table-card"><table class="serie-table"><thead><tr>${columns.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
@@ -2557,7 +2563,6 @@ function applyLive(data){
     if(round?.id!==previous.id)hydrateDraft();
     render();
   }
-  paintVerdictTab();
   if(round&&editingClosed(round))document.querySelectorAll("#save-slip,#stake,[data-stake-step],[data-ticket-stake]").forEach(e=>e.disabled=true);
   if(round){
     if($('.bar-ticket')&&!busy&&!offline&&!draftConflict)refreshBarTicket?.();
@@ -2586,8 +2591,11 @@ function applyLive(data){
     const current=$('main .card'),fresh=template.content.querySelector('.card');if(current&&fresh)patchRegion(current,fresh.outerHTML);
   }
   if(page==='schedina'&&barTicketPane==='calendario')paintBarCalendar();
-  if(page==='schedina'&&barTicketPane==='campionato'&&data.standings){
-    patchRegion($('.bar-slip-stage>.bar-slip-panel [data-bar-ticket-reference]')?.firstElementChild,serieATable());
+  if(page==='schedina'&&barTicketPane==='campionato'&&(data.calendar?.length||data.standings)){
+    const table=$('.bar-slip-stage>.bar-slip-panel [data-bar-ticket-reference]')?.firstElementChild;
+    const focused=document.activeElement;
+    patchRegion(table,serieATable());
+    if(table?.contains(focused)&&document.activeElement!==focused)focused.focus({preventScroll:true});
   }
   const dialog=$('#match-page-root');if(dialog?.open){
     const m=matches.find(m=>m.id===dialog.dataset.match);if(m){

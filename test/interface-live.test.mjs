@@ -2,6 +2,7 @@ import {hubHead,hubTile} from '../public/src/league-hub.mjs';
 import {appWhatsappInvite,signupShareData} from '../public/src/app-invite.mjs';
 import {renderFantaNotificationSettings} from '../public/src/fanta/io.mjs';
 import {clubShirt} from '../public/src/club-crest.mjs';
+import {calculateSerieAStandings} from '../public/serie-a-standings.mjs';
 import {barHomeInvite} from '../public/src/bar-home-invite.mjs';
 import {leagueActions} from '../public/src/league-actions.mjs';
 import {slipCreditReserve,slipStakeLimit} from '../public/slip-events.mjs';
@@ -137,7 +138,7 @@ test("live results render inside the slip, calendar remains clickable, standings
     Intl,
     applyLeagueTheme(){},paintLeagueIdentity(){},leagueIdentityKey,leagueIdentityForm,bindLeagueIdentityForm(){},bindPresidentReminders(){},bindFootballStatistics(){},
     clearAdminState() {},
-    serieACalendar,restoreRoundCalendarScroll,
+    serieACalendar,restoreRoundCalendarScroll,calculateSerieAStandings,
     hubHead,hubTile,appWhatsappInvite,signupShareData,
     leagueDashboard, countdownLabel, quasiScene, rosterView, achievementBoard, avatarSvg, AVATAR_OPTIONS, whatsappInvite,renderAppInvite,bindAppInvites,
     fantaQuasiTeaser,fantaQuasiPage,bindFantaQuasi(){},bindQuasiZoom,
@@ -240,12 +241,14 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.ok(!html.includes('data-ticket-count'));
   assert.ok(!html.includes('data-slip-scope'));
   vm.runInContext("R().closed=true;page='verdetto';render()", ctx);
-  assert.match(html, /Verdetto parziale/);
+  assert.match(html, /class="verdict-stage is-live">LIVE<\/small>/);
   assert.match(html, /Classifica punti di giornata/);
   assert.match(html,/data-chat-badge/);
   assert.ok(!html.includes('data-dashboard-slip'));
   const nav = html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/g).at(-1);
   assert.match(nav,/data-v2-tab="verdetto"/);
+  assert.match(nav,/<span>Verdetto<\/span>/);
+  assert.doesNotMatch(nav,/parziale/i);
   assert.doesNotMatch(nav,/Movimenti|Regolamento|data-v2-tab="(io|profilo|schedina)"|data-page="altri"/);
   assert.doesNotMatch(html,/aria-label="Apri impostazioni"|class="ux-profile"|id="open-chat"/);
   vm.runInContext("page='schedina';barTicketPane='calendario';barCalendar.openRound=state.calendar.rounds[0].number;render()", ctx);
@@ -253,6 +256,11 @@ test("live results render inside the slip, calendar remains clickable, standings
   assert.match(html, /data-bar-ticket-pane="calendario" aria-pressed="true"/);
   assert.ok(!html.includes('class="v2-tabbar"'));
   assert.equal(html.includes("Il Marcatore"), false);
+  vm.runInContext("barTicketPane='campionato';render()",ctx);
+  assert.equal((html.match(/class="serie-standings-live">LIVE/g)||[]).length,2);
+  const {rows}=calculateSerieAStandings(state.calendar.rounds.flatMap(r=>r.matches));
+  const points=rows.find(row=>row.name===m.home).points;
+  assert.ok(html.includes(`<td><b class="green">${points+3}</b></td>`));
   vm.runInContext("page='profilo';render()", ctx);
   assert.doesNotMatch(html, /Movimenti e giornate archiviate/);
   assert.match(html, /data-president-section="assistenza"/);

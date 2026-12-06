@@ -386,7 +386,15 @@ html.os-on body #app>main.os-split .verdict-content{overflow:hidden;padding-bott
 .verdict-sheet>*{break-inside:avoid}
 .verdict-ranking-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .verdict-stage{color:var(--muted);font-size:10px;font-weight:700;white-space:nowrap}
-.verdict-stage.is-live{background:#713e36;color:#ffe1d2;border-radius:20px;padding:3px 6px}
+.verdict-stage.is-partial{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 8px}
+.verdict-stage.is-live,.serie-standings-live{
+ display:inline-flex;align-items:center;gap:4px;width:max-content;border-radius:999px;
+ background:#713e36;color:#ffe1d2;font-size:10px;font-weight:800;line-height:1.15;letter-spacing:.04em;padding:3px 6px
+}
+.verdict-stage.is-live{font-size:12px;padding:6px 9px}
+.verdict-stage.is-live::before,.serie-standings-live::before{
+ content:"";width:.46em;height:.46em;border-radius:50%;background:#ffa799
+}
 .verdict-standing{border-bottom:1px solid var(--line)}
 .verdict-standing.is-me{background:color-mix(in srgb,var(--lime) 9%,var(--panel));border-radius:8px}
 .verdict-standing-line{
@@ -958,6 +966,9 @@ body.match-page-active main.match-page.live-match-page{
   width:100%;min-height:44px;padding:0 2px;background:none;border:0;color:inherit;text-align:start
 }
 .serie-table [data-serie-team]>span:last-child{flex:none;color:var(--mode-accent);font-weight:750}
+.serie-team-caption{display:grid;min-width:0;gap:3px}
+.serie-standings .serie-table tbody tr.is-live{background:color-mix(in srgb,var(--panel) 90%,#fc5265)}
+.serie-standings .serie-table tbody tr.is-live b.green{color:#ffb1a6}
 .serie-team-sheet[open]{animation:league-sheet-in 200ms ease-out}
 .serie-team-sheet.is-sheet-dragging{animation:none;transform:translateY(var(--sheet-drag))}
 .serie-team-sheet [data-sheet-grip]{touch-action:none}

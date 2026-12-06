@@ -54,9 +54,8 @@ test('Verdetto defaults to the latest started day while the personal ticket defa
  vm.runInContext(source.slice(source.indexOf('const lastVerdictRound='),source.indexOf('function availableRounds()')),ctx);
  vm.runInContext(source.slice(source.indexOf('function R()'),source.indexOf('function me()')),ctx);
  assert.equal(ctx.R().id,'r10');
- assert.equal(vm.runInContext('barVerdictLabel()',ctx),'Verdetto');
  ctx.availableRounds=()=>[{...past,settled:false},open];
- assert.equal(vm.runInContext('barVerdictLabel()',ctx),'Verdetto parziale');
+ assert.equal(ctx.R().id,'r10');
  ctx.page='schedina';
  assert.equal(ctx.R().id,'r11');
 });
