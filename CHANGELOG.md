@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.54.2](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.54.1...v0.54.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* keep the previous Bar round summary compact ([#188](https://github.com/tiffan89-commits/quelli-del-quasi-app/issues/188)) ([994a3c1](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/994a3c105a0a91f05ed01d8694cb4986b122e3be))
+
 ## [0.54.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.54.0...v0.54.1) (2026-12-06)
 
 
