@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.54.3](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.54.2...v0.54.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* update Serie A standings from live scores ([#190](https://github.com/tiffan89-commits/quelli-del-quasi-app/issues/190)) ([5fe8400](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/5fe8400c52b4924e1911f08fbdf7f46f5f6d8155))
+
 ## [0.54.2](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.54.1...v0.54.2) (2026-12-06)
 
 
