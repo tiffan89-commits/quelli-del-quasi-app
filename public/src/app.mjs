@@ -82,7 +82,8 @@ import {tickHomeCountdowns} from './home-social.mjs';
 import {openHomeStory} from './home-stories.mjs';
 import {mergeChatSummary,paintChatBadges} from './chat-badges.mjs';
 let requestedSlip=new URLSearchParams(location.search).get('slip'),requestedSlipRound=new URLSearchParams(location.search).get('round');
-import {calendarMatchTab,serieACalendar} from './bar-calendar.mjs';
+import {calendarMatchTab,patchSerieACalendar,serieACalendar} from './bar-calendar.mjs';
+import {barCalendarFilter,bindBarCalendarFilter} from './bar-calendar-filter.mjs';
 import {openSerieATeamSheet} from './seriea-team-sheet.mjs';
 import {calculateSerieAStandings} from '../serie-a-standings.mjs';
 import {restoreRoundCalendarScroll} from './round-calendar.mjs';
@@ -381,7 +382,7 @@ function ticketPaneFor(route){
 }
 const barPageFor=route=>ticketPaneFor(route)!=='schedina'?'schedina':
  route?.page==='join-code'?'join-league':isLeagueEntryPage(route?.page)?route.page:barRoutePages[route?.page]||'lega';
-const barCalendar={openRound:null,calendarScroll:null};
+const barCalendar={openRound:null,calendarScroll:null,teams:[],collapsedRounds:new Set()};
 function resetBarTicket(pane='schedina'){
  barTicketPane=pane;barTicketScroll=0;barCalendar.openRound=null;barCalendar.calendarScroll=null;
 }
@@ -706,7 +707,8 @@ function barTicketPage(l, r, m) {
     ${BAR_TICKET_PANES.map(([id,label])=>`<button type="button" data-bar-ticket-pane="${id}" aria-pressed="${barTicketPane===id}" ${busy?'disabled':''}>${label}</button>`).join('')}
   </div>`;
   if(!personal){
-    const content=barTicketPane==='campionato'?serieATable():`<div class="fanta-calendar-scroll bar-seriea-calendar">${serieACalendar(state.calendar,barCalendar)}</div>`;
+    const content=barTicketPane==='campionato'?serieATable():`<div class="fanta-calendar-scroll bar-seriea-calendar">${serieACalendar(state.calendar,barCalendar)}</div>
+      ${barCalendarFilter(barCalendar.teams)}`;
     return header+`<div class="bar-slip-stage"><div class="bar-slip-panel">
       <section class="bar-ticket-reference" data-bar-ticket-reference>${content}</section>
       <div class="ticket-actions ticket-actions-reference">${ticketExitButton()}
@@ -1596,19 +1598,39 @@ function switchBarPane(selector,direction,change){
 }
 function paintBarCalendar() {
   const track=$('.bar-slip-stage>.bar-slip-panel .bar-seriea-calendar');
-  if(track)patchRegion(track.firstElementChild,serieACalendar(state.calendar,barCalendar));
+  if(track)patchSerieACalendar(track,state.calendar,barCalendar);
+}
+function setBarCalendarTeams(teams){
+  if(teams.length===barCalendar.teams.length&&teams.every(team=>barCalendar.teams.includes(team)))return;
+  barCalendar.teams=teams;
+  barCalendar.collapsedRounds.clear();
+  barCalendar.openRound=null;
+  barCalendar.calendarScroll=null;
+  const track=$('.bar-seriea-calendar');
+  if(!track)return;
+  patchRegion($('.bar-calendar-filter'),barCalendarFilter(teams));
+  paintBarCalendar();
+  const current=track.querySelector('.fanta-cal-round.is-current');
+  const anchor=teams.length?(current?.previousElementSibling||current):current;
+  track.scrollTop=anchor?track.scrollTop+anchor.getBoundingClientRect().top-track.getBoundingClientRect().top-4:0;
+  barCalendar.calendarScroll=track.scrollTop;
 }
 function bindBarCalendar() {
   const track=$('.bar-seriea-calendar');
   if(!track)return;
   restoreRoundCalendarScroll(track,barCalendar);
+  bindBarCalendarFilter($('.bar-calendar-filter'),()=>state.calendar,()=>barCalendar.teams,setBarCalendarTeams);
   track.onclick=event=>{
     const match=event.target.closest('[data-bar-calendar-match]');
     if(match){void openMatch(match.dataset.barCalendarMatch,false,match,{fromCalendar:true});return;}
     const header=event.target.closest('[data-bar-calendar-round]');
     if(!header)return;
     const number=Number(header.dataset.barCalendarRound);
-    barCalendar.openRound=header.getAttribute('aria-expanded')==='true'?-1:number;
+    const expanded=header.getAttribute('aria-expanded')==='true';
+    if(barCalendar.teams.length){
+      if(expanded)barCalendar.collapsedRounds.add(number);
+      else barCalendar.collapsedRounds.delete(number);
+    }else barCalendar.openRound=expanded?-1:number;
     paintBarCalendar();
     const current=track.querySelector('[data-bar-calendar-round="'+number+'"]');
     current?.focus({preventScroll:true});
