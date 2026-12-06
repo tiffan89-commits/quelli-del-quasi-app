@@ -104,6 +104,8 @@ test('replaying a final settles once and resumes interrupted rewards on row stor
  };
  const batch=()=>runOperation({kind:'live',fixtureIds:[fixtureId]},
   {fixtures:[{id:fixtureId,apiId:123456,round:11,kickoff}]},options);
+ const recovery=provider=>runOperation({kind:'result-recovery',fixtureIds:[fixtureId],round:11},
+  {fixtures:[{id:fixtureId,apiId:123456,round:11,kickoff,status:'TIMED_OUT'}]},{...options,provider});
  const state=()=>readBarRows(db,{leagueIds:[leagueId]});
  const movements=async()=>(await db.query('SELECT data FROM fanta.bar_credit_ledger ORDER BY position')).rows;
  const rewards=async()=>(await db.query('SELECT data FROM fanta.bar_player_rewards WHERE user_id=$1',[userId])).rows;
@@ -138,7 +140,16 @@ test('replaying a final settles once and resumes interrupted rewards on row stor
   assert.equal((await state()).rounds[0].matches[0].odds[1],3);
   assert.equal((await updateQuotes()).changed,0);
 
-  await assert.rejects(batch,/reward write interrupted/);
+  const halftime={...final,fixture:{...final.fixture,status:{short:'HT',elapsed:45}}};
+  await runOperation({kind:'live',fixtureIds:[fixtureId]},
+   {fixtures:[{id:fixtureId,apiId:123456,round:11,kickoff}]},
+   {...options,now:()=>Date.parse('2026-11-08T20:45:00Z'),provider:{async get(){return {response:[halftime]};}}});
+  const stillPending=await recovery({async get(){return {response:[halftime]};}});
+  assert.equal(stillPending.ok,false);
+  assert.equal(cache.data.matches[0].status,'PENDING_FINAL');
+  assert.equal(cache.data.matches[0].clock,null);
+  assert.equal((await state()).rounds[0].settled,undefined);
+  await assert.rejects(recovery(options.provider),/reward write interrupted/);
   const settled=await state(),ledger=await movements();
   assert.equal(settled.leagues[0].members[0].credits,515);
   assert.equal(settled.rounds[0].slips[0].prize,25);
@@ -148,7 +159,7 @@ test('replaying a final settles once and resumes interrupted rewards on row stor
   assert.deepEqual(cache.data.matches[0].score,[1,0]);
 
   failRewards=false;
-  const retry=await batch();
+  const retry=await recovery(options.provider);
   assert.equal(retry.ok,true);
   assert.equal(retry.metrics.derived.changed,true);
   const awarded=await state(),awards=await rewards();

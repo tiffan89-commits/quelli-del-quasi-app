@@ -136,3 +136,23 @@ test('closure waits for the last match, survives downtime and replaces expired p
  assert.equal(done.jobs.find(j=>j.id===closure.id).status,'done');
  assert.equal(claimWork(done,{now:cutoff+215*60000}).jobs.length,0);
 });
+
+test('a timed-out fixture is retried in the background without driving minute polling',()=>{
+ const kickoff=date(start),day=86400000,min=60000,now=kickoff+36*60*min;
+ const later=new Date(now+60*min).toISOString();
+ const input=[...calendar(Array.from({length:10},(_,i)=>i===0?{status:'LIVE'}:i===9?{officialKickoff:later,kickoff:later}:{status:'FT'})),
+  {number:11,matches:[{id:'next',apiFootballId:111,officialKickoff:new Date(now+7*day).toISOString()}]}];
+ const original=newPlan(input,{now:kickoff});
+ const first=claimWork(original,{now,nonce:'first'});
+ const job=first.jobs.find(j=>j.kind==='result-recovery');
+ assert.deepEqual(job.fixtureIds,['m0']);
+ assert.deepEqual(dueWork(first.plan,{now}).live,[]);
+ const failed=completeWork(first.plan,job,{ok:false,error:'provider unavailable'},{now});
+ assert.ok(!claimWork(failed,{now:now+min}).jobs.some(j=>j.id===job.id));
+ const retry=claimWork(failed,{now:now+5*min,nonce:'retry'});
+ assert.equal(retry.jobs.find(j=>j.id===job.id).attempts,2);
+ const recovered=completeWork(retry.plan,retry.jobs.find(j=>j.id===job.id),{ok:true,fixtures:[{id:'m0',status:'FT'}]},{now:now+5*min});
+ assert.equal(recovered.fixtures[0].status,'FT');
+ assert.ok(!claimWork(recovered,{now:now+60*min}).jobs.some(j=>j.id===job.id));
+ assert.ok(!claimWork(original,{now:kickoff+4*day}).jobs.some(j=>j.id===job.id));
+});

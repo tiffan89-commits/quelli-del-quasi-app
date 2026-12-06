@@ -4,6 +4,7 @@ import {orderSlipMatches} from '../match-layout.mjs';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kickoffFormatter=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',weekday:'short',day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 export const hasFinalScore=m=>m.status!=='LIVE'&&Array.isArray(m.score);
+export const awaitingFinal=m=>m.status==='PENDING_FINAL';
 export function barKickoff(m){
  const kickoff=m.kickoff||m.officialKickoff;
  const matchLabel=m.home+' – '+m.away;
@@ -15,6 +16,7 @@ export function barKickoff(m){
   dayLabel:[weekday,parts.day,parts.month.replace(/\.$/,'')].join(' ').toUpperCase(),matchLabel:hasFinalScore(m)?matchLabel:matchLabel+' · '+label};
 }
 export function inlineResultView(m){
+ if(awaitingFinal(m))return '<small>Finale in attesa</small>';
  const live=m.status==='LIVE',score=live?m.liveScore:m.score;
  if(!live&&!Array.isArray(score))return '';
  return `${live?'<span class="inline-live"><i aria-hidden="true"></i>LIVE</span>':''}<b class="inline-score${live?'':' is-final'}">${Array.isArray(score)?score.map(esc).join(' – '):'—'}</b>${live&&m.clock?'<small>'+esc(m.clock)+'</small>':''}`;
@@ -71,7 +73,7 @@ export function patchSlipResults(root,round,picks,closed){
    if(time.getAttribute('datetime')!==kickoff){
     time.setAttribute('datetime',kickoff);time.textContent=time.classList.contains('ticket-time')?timeLabel:label;
    }
-   time.hidden=!label||hasFinalScore(m);
+   time.hidden=!label||hasFinalScore(m)||awaitingFinal(m);
    time.closest('button')?.setAttribute('aria-label',matchLabel);
   }
   const score=m.status==='LIVE'?m.liveScore:m.score,previous=row.dataset.resultScore?JSON.parse(row.dataset.resultScore):null;

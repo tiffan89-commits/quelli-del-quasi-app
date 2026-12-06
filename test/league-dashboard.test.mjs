@@ -29,7 +29,7 @@ test('Bar home shows saved results in the story, ten segments and the play actio
  const league={id:'l',name:'Bar',members:[{uid:'u',points:5.76}],rounds:[closed,next],progression:{seriea:{history}}};
  const render=()=>parseHTML(leagueDashboard(league,{id:'u',name:'Quasi'},'seriea',false,String,String,null,now)).document;
  let document=render();
- assert.equal(document.querySelector('[data-dashboard-verdict="closed"] b').textContent,'Giornata 11');
+ assert.equal(document.querySelector('[data-dashboard-verdict="closed"] b').textContent,'Risultati · Giornata 11');
  assert.match(document.querySelector('[data-story-card]').innerHTML,/3\/10 prese/);
  assert.equal(document.querySelectorAll('.bar-home-segments i').length,10);
  for(const type of ['yes','no','pending'])assert.ok(document.querySelector('.bar-home-segments .is-'+type));
@@ -41,6 +41,28 @@ test('Bar home shows saved results in the story, ten segments and the play actio
  assert.match(review.textContent,/Rivedi la tua schedina · Giornata 11/);
  assert.equal(review.dataset.dashboardSlip,'closed');
  assert.equal(review.hasAttribute('disabled'),false);
+});
+
+test('Bar home puts the ticket above live scores and the previous verdict',()=>{
+ const previous={id:'13',number:13,kickoff:new Date(now-7*86400000).toISOString(),
+  matches:[{id:'p',home:'Venezia',away:'Bologna',status:'FT',score:[0,0]}]};
+ const active={id:'14',number:14,kickoff:new Date(now-3600000).toISOString(),slip:{picks:{a:'1',b:'X',c:'2'}},
+  matches:[{id:'a',home:'Bologna',away:'Roma',status:'FT',score:[1,0]},
+   {id:'b',home:'Inter',away:'Milan',status:'LIVE',liveScore:[1,0]},
+   {id:'c',home:'Como',away:'Napoli',status:'NS'}]};
+ const league={id:'l',members:[],rounds:[previous,active]};
+ const render=()=>parseHTML(leagueDashboard(league,{id:'u',name:'Quasi'},'seriea',false,String,String,null,now)).document;
+ const doc=render(),live=doc.querySelector('.bar-home-live');
+ assert.equal(live.previousElementSibling.dataset.dashboardSlip,'14');
+ assert.equal(live.dataset.dashboardVerdict,'14');
+ assert.equal(live.nextElementSibling.dataset.dashboardVerdict,'13');
+ assert.equal(live.querySelector('.bar-home-last-top b').textContent,'Live giornata 14');
+ assert.ok(live.querySelector('.bar-home-live-dot'));
+ assert.deepEqual([...live.querySelectorAll('.bar-home-result strong')].map(el=>el.textContent),['1–0','1–0']);
+ assert.deepEqual([...live.querySelectorAll('.bar-home-segments i')].map(el=>el.className),['is-yes','is-no','is-pending']);
+ assert.doesNotMatch(doc.documentElement.textContent,/Calendario Serie A/);
+ mergeLiveSnapshot({leagues:[league]},{league:'l',rounds:[{id:'14',matches:[{id:'b',status:'LIVE',liveScore:[1,1]}]}]});
+ assert.equal(render().querySelectorAll('.bar-home-live .bar-home-segments .is-yes').length,2);
 });
 
 test('a newly settled Bar round shows the same winning postcards to members who did not play',()=>{

@@ -25,12 +25,12 @@ export function crossingsFor(league,uid,round,history,metric='points'){
  return {ahead,behind};
 }
 
-export function matchSegments(round){
+export function matchSegments(round,{live=false}={}){
  return (round.matches||[]).map(match=>{
   const saved=round.slip?.picks?.[match.id];
-  const outcome=match.status==='LIVE'?null:predictionStatus(match,saved,true);
+  const outcome=!live&&match.status==='LIVE'?null:predictionStatus(match,saved,true);
   const state=outcome?(outcome.winning?'yes':'no'):'pending';
-  const label=match.home+' – '+match.away+' · '+(match.void?'Annullata':outcome?(outcome.winning?'Presa':'Sbagliata'):match.score?'Nessuna scelta':'Da giocare');
+  const label=match.home+' – '+match.away+' · '+(match.void?'Annullata':outcome?(outcome.winning?'Presa':'Sbagliata'):match.status==='PENDING_FINAL'?'In attesa del finale':match.score||live&&match.liveScore?'Nessuna scelta':'Da giocare');
   return {state,label};
  });
 }

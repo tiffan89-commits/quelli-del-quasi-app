@@ -13,7 +13,18 @@ export function homeAction(cta,now,{quick=false}={}){
   <span>${cta.deadline?`<span data-dashboard-countdown data-deadline="${esc(cta.deadline)}"${cta.waiting?' data-waiting':''}>${cta.waiting?'tra ':''}${homeCountdown(cta.deadline,now)}</span>`:''}${cta.disabled?'':' <span aria-hidden="true">→</span>'}</span></button>`;
 }
 
-export function socialHome({mode,stories,hero,last,cta,now,reminder='',secondary=''}){
+function homeRoundCard(round){
+ if(!round)return '';
+ const {live,title,value,valueClass,opponent,results,segments,segmentLabel,footer,action}=round;
+ return `<button type="button" class="bar-home-last${live?' bar-home-live':''}" ${action}>
+  <span class="bar-home-last-top"><b>${live?'<i class="bar-home-live-dot" aria-hidden="true"></i>':''}${esc(title)}</b>${value?`<strong class="${valueClass||''}">${esc(value)}</strong>`:results?`<span class="bar-home-round-arrow" aria-hidden="true">›</span>`:''}</span>
+  ${opponent?`<span class="home-last-opponent"><span>vs</span>${fitTeamName(opponent)}</span>`:''}
+  ${results?.length?`<span class="bar-home-results">${results.map(result=>`<span class="bar-home-result${result.live?' is-live':''}"><span>${esc(result.home)} – ${esc(result.away)}</span><strong aria-label="${result.live?'Parziale ':''}${result.score.join(' a ')}">${result.score.join('–')}</strong></span>`).join('')}</span>`:''}
+  ${segments?.length?`<span class="bar-home-segments" style="--segments:${segments.length}" aria-label="${esc(segmentLabel||'Esiti')}">${segments.map(item=>`<i class="is-${item.state}" role="img" aria-label="${esc(item.label)}"></i>`).join('')}</span>`:''}
+  ${footer||''}</button>`;
+}
+
+export function socialHome({mode,stories,hero,live,last,cta,now,reminder='',secondary=''}){
  return `<section class="bar-home-social${mode==='fanta'?' fanta-home fanta-social-home':''}" aria-label="Home ${mode==='bar'?'del Bar':'Fanta'}">
   ${stories}
   <section class="bar-home-hero">${hero.background||''}
@@ -21,11 +32,7 @@ export function socialHome({mode,stories,hero,last,cta,now,reminder='',secondary
    <div class="bar-home-balances">${hero.chips}</div></div>
    ${hero.art}
   </section>
-  ${last?`<button type="button" class="bar-home-last" ${last.action}><span class="bar-home-last-top"><b>${esc(last.title)}</b>${last.value?`<strong class="${last.valueClass||''}">${esc(last.value)}</strong>`:''}</span>
-  ${last.opponent?`<span class="home-last-opponent"><span>vs</span>${fitTeamName(last.opponent)}</span>`:''}
-  ${last.segments?.length?`<span class="bar-home-segments" style="--segments:${last.segments.length}" aria-label="${esc(last.segmentLabel||'Esiti')}">${last.segments.map(item=>`<i class="is-${item.state}" role="img" aria-label="${esc(item.label)}"></i>`).join('')}</span>`:''}
-  ${last.footer||''}</button>`:''}
-  ${homeAction(cta,now)}
+  ${mode==='bar'?homeAction(cta,now)+homeRoundCard(live)+homeRoundCard(last):homeRoundCard(last)+homeAction(cta,now)}
   ${secondary}
   ${reminder}
  </section>`;
