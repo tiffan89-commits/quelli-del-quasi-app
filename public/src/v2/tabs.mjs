@@ -16,13 +16,13 @@ export const PAGE_TO_TAB = {
 export function tabForPage(page){if(page==='impostazioni')return 'legainfo';if(page==='admin')return 'legainfo';return ({lega:'oggi',verdetto:'verdetto',altri:'verdetto',classifiche:'classifica',quasi:'quasi',barleague:'legainfo',partecipanti:'legainfo',regolamento:'legainfo',profilo:'profilo'})[page]||'oggi';}
 export function defaultSource(){return 'seriea';}
 export function routeForTab(tab){return {page:({oggi:'lega',verdetto:'verdetto',classifica:'classifiche',quasi:'quasi',legainfo:'barleague',profilo:'profilo'})[tab]||'lega',sourceScope:'seriea'};}
-export function renderTabBar(active, { hasFanta = true, verdictLabel = 'Verdetto' } = {}) {
+export function renderTabBar(active, { hasFanta = true } = {}) {
   return '<nav class="v2-tabbar" aria-label="Navigazione principale">' +
     TABS.filter(t => t.id!=='profilo'&&(hasFanta || t.id !== 'fanta')).map(t =>
       '<button type="button" class="v2-tab' + (t.id === 'oggi' ? ' v2-home-tab' : '') + (t.id === active ? ' is-active' : '') + '" data-v2-tab="' + t.id + '"' +
       (t.id === active ? ' aria-current="page"' : '') + (t.id==='oggi'?' aria-label="Oggi"':'') + '>' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg>' +
-      (t.id==='oggi'?'':'<span>'+(t.id==='verdetto'?verdictLabel:t.label)+'</span>')+(t.id==='legainfo'?'<b class="league-unread" data-chat-badge hidden></b>':'')+'</button>'
+      (t.id==='oggi'?'':'<span>'+t.label+'</span>')+(t.id==='legainfo'?'<b class="league-unread" data-chat-badge hidden></b>':'')+'</button>'
     ).join('') + '</nav>';
 }
 

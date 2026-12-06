@@ -1,6 +1,27 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {groupMatches} from '../public/match-layout.mjs';import {updateSerieATable} from '../lib/serie-a-table.mjs';import {updatePlayerProfiles,analysisFor,analysisRoundSummary} from '../lib/player-analysis.mjs';import {stateFor} from '../lib/game.mjs';import {normalizeTimeline} from '../lib/match-data.mjs';
+import {calculateSerieAStandings} from '../public/serie-a-standings.mjs';
 test('dates are grouped and sorted by actual kickoff in Rome without mutating fixture IDs/order',()=>{const matches=[{id:'late',kickoff:'2026-11-02T20:45:00+01:00'},{id:'early',kickoff:'2026-10-31T15:00:00+01:00'},{id:'same',kickoff:'2026-10-31T18:00:00+01:00'},{id:'unknown',kickoff:null}];const groups=groupMatches(matches);assert.equal(groups[0].label,'Sabato 31 ottobre 2026');assert.deepEqual(groups[0].matches.map(m=>m.id),['early','same']);assert.equal(groups[1].label,'Lunedì 2 novembre 2026');assert.equal(groups.at(-1).key,'unknown');assert.equal(matches[0].id,'late')});
 test('standings calculate home/away percentages using the appropriate number of games and cache results',()=>{const s={football:{calendar:{season:2026,rounds:[{matches:[{id:'a',home:'A',away:'B',status:'FT',score:[2,0]},{id:'b',home:'B',away:'A',status:'FT',score:[1,1]},{id:'c',home:'A',away:'B',status:'LIVE',score:[0,8]}]}]}}};updateSerieATable(s);const a=s.football.standings.rows[0];assert.equal(a.points,4);assert.equal(a.played,2);assert.equal(a.gf,3);assert.equal(a.gs,1);assert.equal(a.dr,2);assert.equal(a.homeWinPct,100);assert.equal(a.awayWinPct,0);const cached=s.football.standings;updateSerieATable(s);assert.equal(s.football.standings,cached)});
+test('Serie A standings replace each provisional result at every goal and clear live status at full time',()=>{
+ const match={home:'B',away:'C',status:'LIVE',liveScore:[0,0]};
+ const calendar=[{home:'A',away:'B',status:'FT',score:[1,0]},
+  {home:'C',away:'D',status:'FT',score:[2,0]},
+  {home:'A',away:'D',status:'PENDING_FINAL',liveScore:[2,2]},match];
+ const table=()=>calculateSerieAStandings(calendar,{includeLive:true}).rows;
+ const figures=row=>[row.name,row.points,row.played,row.gf,row.gs,!!row.live];
+ assert.deepEqual(table().map(figures),[['C',4,2,2,0,true],['A',3,1,1,0,false],['B',1,2,0,1,true],['D',0,1,0,2,false]]);
+ match.liveScore=[2,0];
+ assert.deepEqual(table().map(figures),[['B',3,2,2,1,true],['A',3,1,1,0,false],['C',3,2,2,2,true],['D',0,1,0,2,false]]);
+ match.liveScore=[2,2];
+ assert.deepEqual(table().map(row=>row.points),[4,3,1,0]);
+ Object.assign(match,{status:'FT',score:[2,2]});
+ const final=calculateSerieAStandings(calendar);
+ assert.deepEqual(table(),final.rows);
+ assert.equal(final.finals,3);
+ assert.ok(table().every(row=>!row.live));
+ match.status='LIVE';match.liveScore=null;
+ assert.deepEqual(figures(table().find(row=>row.name==='B')),['B',0,1,0,1,true]);
+});
 function fixture(){const past=new Date(Date.now()-3600000).toISOString();return {users:[{id:'u',name:'Mister',username:'mister',emailVerified:true}],leagues:[{id:'l',admin:'u',members:[{uid:'u',credits:480,points:0}],rules:{}}],rounds:[{id:'r',title:'Giornata 1',league:'l',kickoff:past,rules:{maxStake:20},matches:[{id:'m',home:'A',away:'B',odds:{'1':8,'1X':1.1},status:'LIVE',liveScore:[0,0]}],slips:[{uid:'u',picks:{m:'1'},stake:20}]}],ledger:[],football:{}}}
 test('old stored profiles regenerate the new bulk tile text once',()=>{const s=fixture();updatePlayerProfiles(s);const record=s.playerProfiles['l:u'].history[0];record.v=1;delete record.headline;assert.deepEqual(analysisRoundSummary(s,'l','r',['u']),[]);updatePlayerProfiles(s);const summary=analysisRoundSummary(s,'l','r',['u']);assert.equal(summary.length,1);assert.ok(summary[0].headline);assert.ok(summary[0].short);const updated=s.playerProfiles['l:u'].updatedAt;updatePlayerProfiles(s);assert.equal(s.playerProfiles['l:u'].updatedAt,updated)});
 test('player analysis is cached, scoped to league/round, and retains provisional/final versions',()=>{const s=fixture();updatePlayerProfiles(s);const first=analysisFor(s,'l','u','r');assert.ok(first.risk>=70);assert.equal(first.pending,1);assert.equal(first.correct,0);updatePlayerProfiles(s);assert.equal(analysisFor(s,'l','u','r').signature,first.signature);assert.equal(analysisFor(s,'l','u','r').text,first.text);s.rounds[0].matches[0].status='FT';s.rounds[0].matches[0].score=[2,0];updatePlayerProfiles(s);const final=analysisFor(s,'l','u','r');assert.equal(final.correct,1);assert.equal(final.pending,0);assert.equal(final.versions.length,1);assert.equal(analysisFor(s,'another','u','r'),null)});

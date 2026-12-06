@@ -3,6 +3,7 @@ import {barBetTiles,barRoundHeader} from './bar-slips.mjs';
 import {verdictSlips,verdictStandings} from './verdict-standings.mjs';
 import {esc} from './fanta/formato.mjs';
 import {predictionStatus} from '../prediction.mjs';
+import {isSerieALive} from '../serie-a-standings.mjs';
 import {isClosed,sourceOf} from './slip-state.mjs';
 import {stableHash} from './reward-catalog.mjs';
 import {renderPitchFlip,setPitchFlip} from './lineup-pitch.mjs';
@@ -44,8 +45,9 @@ export function verdictRanking({league,source,competitionKey,round,userId,standi
    </${tag}>
   </div>`;
  }).join('');
- const state=!started?'':round.settled?(players.some(player=>player.change)?'Sorpassi finali':''):'Parziale';
- return `<section class="verdict-ranking"><div class="verdict-ranking-heading">${heading}${state?`<small class="verdict-stage${round.settled?'':' is-live'}"${round.settled?' title="Confronto con la classifica dopo il primo gruppo di partite"':''}>${state}</small>`:''}</div><div class="verdict-sheet">${rows||`<p class="muted">${started?'Nessuna schedina salvata per questa giornata.':'Le schedine e la classifica si aprono al calcio d’inizio della prima partita.'}</p>`}</div></section>`;
+ const live=started&&!round.settled&&round.matches?.some(isSerieALive);
+ const state=!started?'':round.settled?(players.some(player=>player.change)?'Sorpassi finali':''):live?'LIVE':'Parziale';
+ return `<section class="verdict-ranking"><div class="verdict-ranking-heading">${heading}${state?`<small class="verdict-stage${live?' is-live':round.settled?'':' is-partial'}"${round.settled?' title="Confronto con la classifica dopo il primo gruppo di partite"':''}>${state}</small>`:''}</div><div class="verdict-sheet">${rows||`<p class="muted">${started?'Nessuna schedina salvata per questa giornata.':'Le schedine e la classifica si aprono al calcio d’inizio della prima partita.'}</p>`}</div></section>`;
 }
 
 export function verdictView({league,source,competitionKey,round,rounds,flipped,userId,standings,esc,fmt}){
