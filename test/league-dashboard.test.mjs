@@ -44,7 +44,7 @@ test('Bar home shows saved results in the story, ten segments and the play actio
 });
 
 test('Bar home puts the ticket above live scores and the previous verdict',()=>{
- const previous={id:'13',number:13,kickoff:new Date(now-7*86400000).toISOString(),
+ const previous={id:'13',number:13,kickoff:new Date(now-7*86400000).toISOString(),slip:{picks:{p:'X'}},
   matches:[{id:'p',home:'Venezia',away:'Bologna',status:'FT',score:[0,0]}]};
  const active={id:'14',number:14,kickoff:new Date(now-3600000).toISOString(),slip:{picks:{a:'1',b:'X',c:'2'}},
   matches:[{id:'a',home:'Bologna',away:'Roma',status:'FT',score:[1,0]},
@@ -55,7 +55,10 @@ test('Bar home puts the ticket above live scores and the previous verdict',()=>{
  const doc=render(),live=doc.querySelector('.bar-home-live');
  assert.equal(live.previousElementSibling.dataset.dashboardSlip,'14');
  assert.equal(live.dataset.dashboardVerdict,'14');
- assert.equal(live.nextElementSibling.dataset.dashboardVerdict,'13');
+ const previousCard=live.nextElementSibling;
+ assert.equal(previousCard.dataset.dashboardVerdict,'13');
+ assert.equal(previousCard.querySelector('.bar-home-results'),null);
+ assert.ok(previousCard.querySelector('.bar-home-segments .is-yes'));
  assert.equal(live.querySelector('.bar-home-last-top b').textContent,'Live giornata 14');
  assert.ok(live.querySelector('.bar-home-live-dot'));
  assert.deepEqual([...live.querySelectorAll('.bar-home-result strong')].map(el=>el.textContent),['1–0','1–0']);

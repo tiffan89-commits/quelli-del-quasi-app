@@ -37,11 +37,11 @@ const sign=(value,fmt)=>(value>0?'+':'')+fmt(value);
 function barRoundCard(round,{live=false,history,esc,fmt}){
  if(!round)return null;
  const matches=orderSlipMatches(round.matches,{liveFirst:false});
- const results=matches.flatMap(match=>{
-  const score=match.status==='LIVE'&&live?match.liveScore:match.score;
+ const results=live?matches.flatMap(match=>{
+  const score=match.status==='LIVE'?match.liveScore:match.score;
   if(match.void||!Array.isArray(score)||score.length!==2||!score.every(Number.isInteger))return [];
   return [{home:match.home,away:match.away,score,live:match.status==='LIVE'}];
- });
+ }):[];
  return {title:(live?'Live giornata '+round.number:'Risultati · '+(roundLabel(round)||round.title)),
   action:`data-dashboard-verdict="${esc(round.id)}"`,live,results,
   segments:matchSegments({...round,matches},{live}),segmentLabel:'Esiti della tua schedina',
