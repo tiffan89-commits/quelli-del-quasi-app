@@ -268,6 +268,13 @@
 
 Le modifiche seguono [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.54.1](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.54.0...v0.54.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* recover stalled live scores and prioritize Bar home updates ([#186](https://github.com/tiffan89-commits/quelli-del-quasi-app/issues/186)) ([06a88c8](https://github.com/tiffan89-commits/quelli-del-quasi-app/commit/06a88c873f8910fc495af68b9cf8f8c6844f597c))
+
 ## [0.54.0](https://github.com/tiffan89-commits/quelli-del-quasi-app/compare/v0.53.1...v0.54.0) (2026-12-03)
 
 
