@@ -9,7 +9,7 @@ import {barKickoff,inlineResultView} from './slip-results.mjs';
 const finalStatuses=new Set(['FT','AET','PEN','AWD','WO']);
 const liveStatuses=new Set(['LIVE','1H','HT','2H','ET','BT','P','INT']);
 const cancelledStatuses=new Set(['CANC','ABD','VOID']);
-const statusLabels={PST:'Rinviata',SUSP:'Sospesa'};
+const statusLabels={PST:'Rinviata',SUSP:'Sospesa',PENDING_FINAL:'Finale in attesa'};
 const calendarDate=new Intl.DateTimeFormat('it-IT',{
  weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Rome'
 });
@@ -44,7 +44,7 @@ export function serieACalendar(calendar,{openRound=null,now=Date.now()}={}){
  const current=calendarSections(calendar.rounds,calendar,new Date(now)).find(group=>group.kind==='current')?.rounds[0]?.number;
  const rounds=calendar.rounds.map(round=>{
   const matches=round.matches||[],complete=matches.length>0&&matches.every(match=>finalScore(match)||match.void||cancelledStatuses.has(match.status));
-  const started=matches.some(match=>finalScore(match)||liveStatuses.has(match.status));
+  const started=matches.some(match=>finalScore(match)||liveStatuses.has(match.status)||match.status==='PENDING_FINAL');
   return {...round,matches,state:complete?'calcolata':started?'in-corso':'futura',stateLabel:complete?'Conclusa':undefined};
  });
  const open=openRound??(rounds.find(r=>r.number===current&&r.state!=='calcolata')?.number);

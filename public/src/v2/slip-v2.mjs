@@ -6,7 +6,7 @@ import {pointTerms,QUOTA_SCORING,roundPointRules,slipPointTerms} from '../../sco
 // Usa lo stesso modello dati di app.mjs: picks[match.id] = valore (es. "1", "X2", "Over 2.5").
 import {eventDeadline,eventCountdown} from '../../slip-events.mjs';
 import { slipSummary, editingClosed,editingEventLocked,sourceOf,roundAvailability } from '../slip-state.mjs';
-import { barKickoff,hasFinalScore,inlineResultView,slipNotice } from '../slip-results.mjs';
+import { awaitingFinal,barKickoff,hasFinalScore,inlineResultView,slipNotice } from '../slip-results.mjs';
 import {orderSlipMatches} from '../../match-layout.mjs';
 import {teamCode,pickCode} from '../bar-slips.mjs';
 import {barBasicPicks,barPickOriginEnabled,eligibleRandomPicks,pickOriginChanged} from '../../bar-pick-origin.mjs';
@@ -70,7 +70,7 @@ export function renderSlipV2({ round, picks = {}, stake = 10, credits = 500, ope
     const barTime=fanta&&!barTicket?null:barKickoff(m);
     const at=fanta&&partial&&!locked?eventDeadline(round,m):NaN;
     const timing=Number.isFinite(at)?`<small class="slip-event-clock" data-slip-event-at="${at}" title="Tempo per giocare">${eventCountdown(at)}</small>`:
-      barTime?`<time class="slip-match-kickoff${barTicket?' ticket-time':''}" datetime="${esc(barTime.kickoff)}"${barTime.label&&!hasFinalScore(m)?'':' hidden'}>${esc(barTicket?barTime.timeLabel:barTime.label)}</time>`:'';
+      barTime?`<time class="slip-match-kickoff${barTicket?' ticket-time':''}" datetime="${esc(barTime.kickoff)}"${barTime.label&&!hasFinalScore(m)&&!awaitingFinal(m)?'':' hidden'}>${esc(barTicket?barTime.timeLabel:barTime.label)}</time>`:'';
     const live=m.status==='LIVE',status=fanta?(live?'In corso':hasFinalScore(m)?'':fantasyMeta?.(m)||(kickoff?date(kickoff):'')):'';
     if(barTicket){
       const day=barTime.dayLabel||'DATA DA DEFINIRE',newDay=day!==previousDay;

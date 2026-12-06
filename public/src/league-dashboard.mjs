@@ -5,7 +5,8 @@ import {stableHash} from './reward-catalog.mjs';
 import {BAR_HOME_QUOTES} from './bar-home-quotes.mjs';
 import {matchSegments,renderBarStories} from './bar-home-stories.mjs';
 
-import { sourceOf, deadlineOf, isClosed, roundAvailability } from './slip-state.mjs';
+import {sourceOf,deadlineOf,isClosed,roundAvailability} from './slip-state.mjs';
+import {orderSlipMatches} from '../match-layout.mjs';
 import {fantasyGroup} from './fantasy-accounts.mjs';
 export function dashboardModel(league, uid, source='seriea', now=Date.now(), competition=null) {
   const fantasy=source==='fantacalcio', members=league.members||[];
@@ -33,6 +34,19 @@ export function countdownLabel(deadline,now=Date.now()) {
 }
 const roundLabel=round=>round?.number?'Giornata '+round.number:'';
 const sign=(value,fmt)=>(value>0?'+':'')+fmt(value);
+function barRoundCard(round,{live=false,history,esc,fmt}){
+ if(!round)return null;
+ const matches=orderSlipMatches(round.matches,{liveFirst:false});
+ const results=matches.flatMap(match=>{
+  const score=match.status==='LIVE'&&live?match.liveScore:match.score;
+  if(match.void||!Array.isArray(score)||score.length!==2||!score.every(Number.isInteger))return [];
+  return [{home:match.home,away:match.away,score,live:match.status==='LIVE'}];
+ });
+ return {title:(live?'Live giornata '+round.number:'Risultati · '+(roundLabel(round)||round.title)),
+  action:`data-dashboard-verdict="${esc(round.id)}"`,live,results,
+  segments:matchSegments({...round,matches},{live}),segmentLabel:'Esiti della tua schedina',
+  value:history?sign(history.points,fmt)+' pt':null,valueClass:history?.points<0?'loss':history?.points>0?'gain':''};
+}
 function quote(user,league,last,upcoming,now){
  const change=last?.positionChange||0,rate=last?.played&&last.total?last.correct/last.total:null;
  const key=upcoming&&!upcoming.slip&&Date.parse(deadlineOf(upcoming))-now<86400000?'late':
@@ -54,13 +68,12 @@ export function leagueDashboard(league,user,source,fantasyAvailable,esc,fmt,comp
  const label=open?(open.slip?'Rivedi la schedina':'Compila la schedina'):live?'Segui la tua schedina':round?'Rivedi la tua schedina':'La mia schedina';
  const cta={label:[label,roundLabel(ticketRound)].filter(Boolean).join(' · '),
   deadline:open?deadlineOf(open):null,action:`data-dashboard-slip="${esc(ticketRound?.id||'')}"`};
- const segments=round?matchSegments(round):[];
  return socialHome({mode:'bar',now,reminder:homeReminderBanner('bar',barReminder(league,user.id,now)),
   stories:renderBarStories({league,user,round,history:last,esc,fmt}),
   hero:{title:'Il tuo Quasi dice',quote:quote(user,league,last,open,now),background:quasiHomeBackdrop(user.avatar),art:quasiMascot(user.avatar,user.name),
    chips:`<span>${fmt(model.points)} pt${model.pointsRank?' · '+model.pointsRank+'°':''}</span><span>${fmt(model.credits)} cr</span>`},
-  last:round?{title:round.title,action:`data-dashboard-verdict="${esc(round.id)}"`,segments,value:last?sign(last.points,fmt)+' pt':null,valueClass:last?.points<0?'loss':last?.points>0?'gain':''}:null,
-  secondary:'<button type="button" class="bar-home-calendar" data-dashboard-calendar><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2"/></svg><span>Calendario Serie A</span><i aria-hidden="true">›</i></button>',
+  live:barRoundCard(live,{live:true,esc,fmt}),
+  last:barRoundCard(round,{history:last,esc,fmt}),
   cta
  });
 }

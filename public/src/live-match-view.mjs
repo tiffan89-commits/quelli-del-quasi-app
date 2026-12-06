@@ -12,8 +12,8 @@ import {playerSurname} from './player-label.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live=new Set(['LIVE','1H','HT','2H','ET','BT','P','INT']);
 const finals=new Set(['FT','AET','PEN','AWD','WO']);
-const scoreOf=match=>live.has(match.status)?match.liveScore??match.score:match.score;
-const started=match=>live.has(match.status)||finals.has(match.status);
+const scoreOf=match=>live.has(match.status)||match.status==='PENDING_FINAL'?match.liveScore??match.score:match.score;
+const started=match=>live.has(match.status)||finals.has(match.status)||match.status==='PENDING_FINAL';
 const romeDate=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'});
 const views=new WeakMap();
 const tabs=[['cronaca','Cronaca'],['statistiche','Statistiche'],['formazioni','Formazioni']];
@@ -36,6 +36,7 @@ function matchEvents(match){
 function phaseLabel(match){
  const status=match.status,phase=String(match.phase??'').toLowerCase();
  if(finals.has(status))return 'Finale';
+ if(status==='PENDING_FINAL')return 'In attesa del finale';
  if(status==='HT'||phase.includes('halftime')||match.clock==='Intervallo')return 'Intervallo';
  if(status==='BT'||phase.includes('break time'))return 'Pausa supplementari';
  if(status==='1H'||phase.includes('first half'))return 'Primo tempo';
@@ -111,7 +112,7 @@ function chronology(match,events){
  const stats=footballComparison(match,{summary:true});
  return `<div data-live-match-region="chronology">
   <h2>Ultimi eventi</h2>
-  ${events.length?`<ol class="live-match-events">${eventList}</ol>`:`<p class="live-match-empty muted">${live.has(match.status)?'Nessun evento registrato finora.':finals.has(match.status)?'Cronaca non disponibile.':'La cronaca inizierà al calcio d’inizio.'}</p>`}
+  ${events.length?`<ol class="live-match-events">${eventList}</ol>`:`<p class="live-match-empty muted">${live.has(match.status)?'Nessun evento registrato finora.':started(match)?'Cronaca non disponibile.':'La cronaca inizierà al calcio d’inizio.'}</p>`}
   ${stats?`<div class="live-match-summary"><div class="live-match-section-head"><h2>In numeri</h2><button type="button" data-open-match-stats>Vedi tutte <span aria-hidden="true">›</span></button></div>${stats}</div>`:''}
  </div>`;
 }

@@ -1382,7 +1382,6 @@ function bindObjectives(){
 function bindDashboard() {
   const dashboard=$('#league-dashboard');
   if(dashboard)dashboard.onclick=e=>{
-    if(e.target.closest('[data-dashboard-calendar]')){openDashboardSlip(null,'calendario');return;}
     const story=e.target.closest('[data-bar-story]');
     if(story){openHomeStory(story,{uid:state.user.id,mode:'bar',onAction:action=>openDashboardSlip(action.storySlip)});return;}
     const verdict=e.target.closest('[data-dashboard-verdict]');
