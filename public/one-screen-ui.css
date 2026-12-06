@@ -795,10 +795,31 @@ body[data-game-mode] .bar-slip-top .quasi-select-button{
 .bar-ticket-reference{
   flex:1;min-width:0;min-height:0;margin:6px 12px 0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
 }
-.bar-ticket-reference:has(.bar-seriea-calendar){overflow:hidden}
+.bar-ticket-reference:has(.bar-seriea-calendar){position:relative;overflow:hidden}
 .bar-ticket-reference .bar-seriea-calendar{
   box-sizing:border-box;height:100%;overflow:auto;overscroll-behavior:contain;
+  padding-bottom:60px;scroll-padding-bottom:60px;
 }
+.bar-calendar-filter{
+  position:absolute;z-index:2;inset:auto 0 0;display:flex;justify-content:center;
+  padding:7px 4px 3px;pointer-events:none;background:linear-gradient(transparent,var(--bg))
+}
+.bar-calendar-filter-actions{
+  display:flex;align-items:stretch;pointer-events:auto;
+  background:color-mix(in srgb,var(--panel) 90%,var(--mode-accent));
+  border:1px solid var(--mode-accent);border-radius:999px;box-shadow:0 6px 16px #0006
+}
+.bar-calendar-filter-actions.is-filtered{color:var(--mode-accent)}
+#app .bar-calendar-filter button{
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  margin:0;padding:0 15px;border:0;border-radius:999px;background:none;color:inherit;font-weight:750
+}
+#app .bar-calendar-filter button[data-calendar-filter-clear]{
+  min-width:44px;padding:0;border-radius:0 999px 999px 0;
+  border-inline-start:1px solid color-mix(in srgb,var(--mode-accent) 48%,var(--line));font-size:19px
+}
+.bar-calendar-filter svg{width:17px;height:17px;color:var(--mode-accent)}
+body:has(.bar-calendar-teams-sheet[open]) .bar-calendar-filter{visibility:hidden}
 .ticket-actions-reference{flex:none;margin:6px 12px 8px}
 .ticket-actions-reference .ticket-return{min-width:0;min-height:44px;padding:5px 6px;margin:0;font-size:14px;font-weight:800;color:var(--mode-accent);border-color:var(--mode-accent)}
 #app>main.bar-slip-screen .bar-slip-panel>.bar-ticket{
@@ -957,6 +978,31 @@ body.match-page-active main.match-page.live-match-page{
 .live-player-heading :is(h2,p){margin:0;overflow-wrap:anywhere}
 .live-player-heading p{font-size:12px}
 .live-player-heading button{flex:none;width:44px;min-height:44px;padding:0}
+.bar-calendar-teams-sheet[open]{overflow:hidden;animation:league-sheet-in 220ms ease-out}
+.bar-calendar-teams-sheet.is-sheet-dragging{animation:none;transform:translateY(var(--sheet-drag))}
+.bar-calendar-teams-sheet [data-sheet-grip]{touch-action:none}
+.bar-calendar-teams-body{
+  display:flex;flex-direction:column;max-height:calc(80dvh - 2px);box-sizing:border-box
+}
+.bar-calendar-teams-sheet h2{font:700 clamp(24px,6.6vw,32px)/1.05 'Barlow Condensed',sans-serif}
+.bar-calendar-team-options{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 7px;min-width:0;min-height:0;
+  margin:0;padding:0;border:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y
+}
+.bar-calendar-team-option{
+  display:grid;grid-template-columns:22px minmax(0,1fr) 17px;align-items:center;gap:4px;
+  min-width:0;min-height:44px;padding:2px 4px;margin:0;
+  border-bottom:1px solid var(--line);font-size:clamp(12px,3.8vw,14px);color:var(--white)
+}
+.bar-calendar-team-option>span:not(.team-logo){overflow-wrap:anywhere}
+.bar-calendar-team-option .team-logo{width:22px;height:22px}
+.bar-calendar-team-option svg{width:100%;height:100%}
+.bar-calendar-team-option input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--mode-accent)}
+.bar-calendar-team-option:has(input:checked){
+  background:color-mix(in srgb,var(--panel) 83%,var(--mode-accent));border-radius:8px
+}
+.bar-calendar-teams-apply{flex:none;min-height:44px;margin:10px 0 0}
+@media(prefers-reduced-motion:reduce){.bar-calendar-teams-sheet[open]{animation:none}}
 .live-player-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0}
 .live-player-figures div{display:grid;align-content:center;gap:3px;padding:8px 4px;border:1px solid var(--line);border-radius:9px;text-align:center;background:var(--bg)}
 .live-player-figures dt{font-size:11px;color:var(--muted);overflow-wrap:anywhere}

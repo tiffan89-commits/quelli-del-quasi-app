@@ -47,6 +47,7 @@ import {
   fantasyTableView,
 } from "../public/src/bar-fanta-rankings.mjs";
 import {serieACalendar} from '../public/src/bar-calendar.mjs';
+import {barCalendarFilter} from '../public/src/bar-calendar-filter.mjs';
 import {restoreRoundCalendarScroll} from '../public/src/round-calendar.mjs';
 import { leagueDashboard, countdownLabel } from '../public/src/league-dashboard.mjs';
 import { avatarSvg, AVATAR_OPTIONS } from '../public/src/avatar.mjs';
@@ -138,7 +139,7 @@ test("live results render inside the slip, calendar remains clickable, standings
     Intl,
     applyLeagueTheme(){},paintLeagueIdentity(){},leagueIdentityKey,leagueIdentityForm,bindLeagueIdentityForm(){},bindPresidentReminders(){},bindFootballStatistics(){},
     clearAdminState() {},
-    serieACalendar,restoreRoundCalendarScroll,calculateSerieAStandings,
+    serieACalendar,barCalendarFilter,restoreRoundCalendarScroll,calculateSerieAStandings,
     hubHead,hubTile,appWhatsappInvite,signupShareData,
     leagueDashboard, countdownLabel, quasiScene, rosterView, achievementBoard, avatarSvg, AVATAR_OPTIONS, whatsappInvite,renderAppInvite,bindAppInvites,
     fantaQuasiTeaser,fantaQuasiPage,bindFantaQuasi(){},bindQuasiZoom,
@@ -254,6 +255,7 @@ test("live results render inside the slip, calendar remains clickable, standings
   vm.runInContext("page='schedina';barTicketPane='calendario';barCalendar.openRound=state.calendar.rounds[0].number;render()", ctx);
   assert.match(html, /data-bar-calendar-match=/);
   assert.match(html, /data-bar-ticket-pane="calendario" aria-pressed="true"/);
+  assert.match(html, /data-calendar-filter-open/);
   assert.ok(!html.includes('class="v2-tabbar"'));
   assert.equal(html.includes("Il Marcatore"), false);
   vm.runInContext("barTicketPane='campionato';render()",ctx);

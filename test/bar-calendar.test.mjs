@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {calendarMatchTab,serieACalendar} from '../public/src/bar-calendar.mjs';
+import {calendarMatchTab,patchSerieACalendar,serieACalendar} from '../public/src/bar-calendar.mjs';
+import {barCalendarFilter,barCalendarTeams} from '../public/src/bar-calendar-filter.mjs';
 
 const kickoff='2026-11-22T11:30:00Z',now=Date.parse('2026-11-22T12:10:00Z');
 const match=(id,status,extra={})=>({id,status,home:'Juventus',away:'Venezia',kickoff,...extra});
@@ -50,4 +51,35 @@ test('Serie A calendar groups fixtures by Rome date and gives unscheduled matche
  ]);
  assert.equal(document.querySelector('[data-bar-calendar-match="friday"] time').getAttribute('datetime'),'2026-11-27T19:45:00Z');
  assert.equal(serieACalendar(calendar,{now,openRound:13}).includes('Da definire'),false);
+});
+
+test('a calendar team filter keeps past, live and future fixtures once and preserves the full round status',()=>{
+ const previous=match('past','FT',{home:'Milan',away:'Parma',kickoff:'2026-11-15T16:00:00Z',score:[2,1]});
+ const live=match('live','2H',{home:'Roma',away:'AC Milan',liveScore:[1,1],clock:"60'"});
+ const future=match('future','NS',{home:'Napoli',away:'AS Roma',kickoff:'2026-11-29T11:30:00Z'});
+ const unrelated=match('other','LIVE',{liveScore:[0,0]});
+ const calendar={rounds:[
+  {number:11,matches:[previous]}, {number:12,matches:[unrelated,live]},
+  {number:13,matches:[future]}, {number:14,matches:[match('later','NS',{kickoff:'2026-12-06T11:30:00Z'})]}
+ ]};
+ const options={now,teams:['Milan','Roma'],collapsedRounds:new Set()};
+ const {document}=parseHTML(`<div id="track">${serieACalendar(calendar,options)}</div>`);
+ const track=document.getElementById('track'),ids=()=>[...track.querySelectorAll('[data-bar-calendar-match]')].map(x=>x.dataset.barCalendarMatch);
+ assert.deepEqual(ids(),['past','live','future']);
+ assert.deepEqual([...track.querySelectorAll('.fanta-cal-state')].map(x=>x.textContent),['Conclusa','In corso','Da giocare']);
+ assert.deepEqual(barCalendarTeams(calendar),['Juventus','Milan','Napoli','Parma','Roma','Venezia']);
+ const past=track.querySelector('[data-bar-calendar-match="past"]');
+ patchSerieACalendar(track,calendar,options);
+ live.liveScore=[1,2];
+ patchSerieACalendar(track,calendar,options);
+ assert.equal(track.querySelector('.inline-score').textContent,'1 – 2');
+ assert.equal(track.querySelector('[data-bar-calendar-match="past"]'),past);
+ options.collapsedRounds.add(11);
+ patchSerieACalendar(track,calendar,options);
+ assert.deepEqual(ids(),['live','future']);
+ options.teams=[];
+ patchSerieACalendar(track,calendar,options);
+ assert.deepEqual(ids(),['other','live']);
+ assert.match(barCalendarFilter(['Milan','Roma']),/Filtra · 2/);
+ assert.doesNotMatch(barCalendarFilter([]),/data-calendar-filter-clear/);
 });
